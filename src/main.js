@@ -604,11 +604,15 @@ function syncCustomerBubbles() {
 
     const pos = scene3d.getCustomerScreenPosition(cust.id);
     if (pos) {
-      // Offset center slot's bubble slightly right so it never covers the 3D chef's face behind the counter
-      const xOffset = cust.slot === 1 ? Math.min(115, window.innerWidth * 0.09) : 0;
-      const yOffset = cust.slot === 1 ? 18 : -4;
-      const lx = Math.round(pos.x + xOffset);
-      const ly = Math.round(Math.max(122, pos.y + yOffset));
+      const isNarrow = window.innerWidth < 600;
+      // On desktop offset center slot slightly right; on narrow portrait place center bubble slightly lower over counter so chef's face shines clearly above!
+      const xOffset = !isNarrow && cust.slot === 1 ? Math.min(115, window.innerWidth * 0.09) : 0;
+      const yOffset = isNarrow ? (cust.slot === 1 ? 26 : 12) : (cust.slot === 1 ? 18 : -4);
+      const halfW = (rec.el.offsetWidth || (isNarrow ? 96 : 120)) / 2;
+      const minX = halfW + 6;
+      const maxX = window.innerWidth - halfW - 6;
+      const lx = Math.round(Math.max(minX, Math.min(maxX, pos.x + xOffset)));
+      const ly = Math.round(Math.max(isNarrow ? 118 : 122, pos.y + yOffset));
       if (rec.lastX !== lx) {
         rec.lastX = lx;
         rec.el.style.left = `${lx}px`;

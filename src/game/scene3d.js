@@ -1271,13 +1271,63 @@ export class CafeScene3D {
     });
   }
 
+  applyCameraForViewport(instant = false) {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const aspect = w / Math.max(1, h);
+    const isPortrait = aspect < 0.85;
+
+    this.camera.aspect = aspect;
+    this.camera.fov = isPortrait ? 48 : 42;
+    this.camera.updateProjectionMatrix();
+
+    if (this.mode === 'menu') {
+      if (isPortrait) {
+        // Pull back cleanly so chef hat clears top bar and full macaron pedestal sits above bottom mobile panel
+        this.camPosTarget.set(0, 2.15, 8.2);
+        this.camLookTarget.set(0, 0.42, 0.35);
+      } else {
+        this.camPosTarget.set(0, 2.08, 6.45);
+        this.camLookTarget.set(0, 0.68, 0.35);
+      }
+    } else {
+      if (isPortrait) {
+        // Portrait mobile gameplay: wide comfortable margin so all 3 customers + elevated chef fit cleanly inside 390px
+        this.camPosTarget.set(0, 4.7, 12.25);
+        this.camLookTarget.set(0, 0.25, 0.5);
+        if (this.chefMesh) {
+          this.chefMesh.position.set(0, 0.92, -0.92);
+          this.chefMesh.scale.setScalar(1.06);
+        }
+      } else {
+        this.camPosTarget.set(0, 3.85, 8.95);
+        this.camLookTarget.set(0, 0.92, 0.55);
+        if (this.chefMesh) {
+          this.chefMesh.position.set(0, 0.68, -0.82);
+          this.chefMesh.scale.setScalar(1.08);
+        }
+      }
+    }
+
+    if (instant) {
+      this.camera.position.copy(this.camPosTarget);
+      this.camLookCurrent.copy(this.camLookTarget);
+      this.camera.lookAt(this.camLookCurrent);
+    }
+
+    // Re-space active customers cleanly if viewport orientation changes
+    this.customers.forEach((rec) => {
+      if (!rec.leaving) {
+        rec.targetX = this.getSlotX(rec.slotIndex);
+      }
+    });
+  }
+
   setMode(mode) {
     this.mode = mode;
     if (mode === 'menu') {
       this.counterGroup.visible = false;
       this.pedestalGroup.visible = true;
-      this.camPosTarget.set(0, 2.08, 6.45);
-      this.camLookTarget.set(0, 0.68, 0.35);
       this.chefPreviewYaw = -0.15;
       this.userHasDraggedChef = false;
       if (this.chefMesh) {
@@ -1290,14 +1340,13 @@ export class CafeScene3D {
     } else {
       this.counterGroup.visible = true;
       this.pedestalGroup.visible = false;
-      this.camPosTarget.set(0, 3.85, 8.95);
-      this.camLookTarget.set(0, 0.92, 0.55);
       if (this.chefMesh) {
         this.chefMesh.position.set(0, 0.68, -0.82);
         this.chefMesh.rotation.y = 0;
         this.chefMesh.scale.setScalar(1.08);
       }
     }
+    this.applyCameraForViewport(false);
   }
 
   setChef(type) {
@@ -1364,17 +1413,19 @@ export class CafeScene3D {
   }
 
   getSlotX(slotIndex) {
-    const xs = [-2.55, 0, 2.55];
+    const isPortrait = window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
+    const xs = isPortrait ? [-1.42, 0, 1.42] : [-2.55, 0, 2.55];
     return xs[slotIndex] ?? 0;
   }
 
   addCustomer(custData) {
+    const isPortrait = window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
     const targetX = this.getSlotX(custData.slot);
     const entryX = targetX <= 0 ? -6.8 : 6.8;
     const mesh = createCharacter3D(custData.type, { isChef: false, isVip: custData.vip });
     mesh.position.set(entryX, 0.0, 2.18);
-    mesh.scale.setScalar(0.92);
-    mesh.rotation.y = targetX < 0 ? 0.28 : targetX > 0 ? -0.28 : 0;
+    mesh.scale.setScalar(isPortrait ? 0.78 : 0.92);
+    mesh.rotation.y = targetX < 0 ? 0.22 : targetX > 0 ? -0.22 : 0;
     mesh.userData.customerId = custData.id;
     mesh.userData.slotIndex = custData.slot;
     this.scene.add(mesh);
@@ -1546,9 +1597,8 @@ export class CafeScene3D {
   onResize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
+    this.applyCameraForViewport(false);
   }
 
   update() {
