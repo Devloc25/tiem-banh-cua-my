@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tiệm ăn vặt của Bé Myyyy — Quầy Bánh Ngọt &amp; Trà Sữa 3D</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23FFD6E7'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle'%3E%F0%9F%8C%B8%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="app">
+    <!-- 3D Three.js Canvas Layer -->
+    <div id="viewport-3d">
+      <canvas id="game-canvas"></canvas>
+      <!-- Customer Order Bubbles Overlay (projected from 3D positions) -->
+      <div id="customer-bubbles"></div>
+      <!-- Floating feedback popups (+coins, Combo!, Yummy!) -->
+      <div id="floating-fx"></div>
+    </div>
+
+    <!-- SCREEN 1: TITLE & 3D CHARACTER SELECT OVERLAY -->
+    <div id="screen-menu" class="overlay-screen">
+      <div class="menu-top-bar">
+        <div class="brand-pill">
+          <span class="brand-icon">🌸</span>
+          <div>
+            <h1>Tiệm ăn vặt của Bé Myyyy</h1>
+            <p>Quầy Bánh Ngọt &amp; Trà Sữa 3D</p>
+          </div>
+        </div>
+        <div class="menu-top-actions">
+          <div class="stat-pill" id="menu-coins">❤️ <span>0</span> xu</div>
+          <button class="icon-pill-btn" id="btn-sound-menu" title="Bật/tắt âm thanh">🎵</button>
+          <button class="icon-pill-btn" id="btn-shop-menu" title="Cửa hàng nâng cấp & trang trí">🎀 Cửa hàng</button>
+        </div>
+      </div>
+
+      <div class="menu-stage-hint">
+        <span>↔ Kéo để xoay đầu bếp 3D • Nhấn nhân vật để xem biểu cảm 💕</span>
+      </div>
+
+      <div class="menu-bottom-panel clay-panel">
+        <div class="menu-grid">
+          <!-- Left: 3D Chef Selector -->
+          <div class="selector-block">
+            <div class="block-title">👩‍🍳 Chọn Đầu Bếp 3D Của Bạn</div>
+            <div class="chef-cards" id="chef-selector"></div>
+            <div class="chef-tagline" id="chef-tagline"></div>
+          </div>
+
+          <!-- Right: Day Selector & Play CTA -->
+          <div class="selector-block">
+            <div class="block-title">📅 Chọn Ngày Mở Quán</div>
+            <div class="day-pills" id="day-selector"></div>
+            <div class="day-desc" id="day-description"></div>
+            <div class="menu-cta-row">
+              <button class="btn-primary-clay" id="btn-start-day">
+                ✨ Mở Quán Ngay!
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 2: ACTIVE GAMEPLAY HUD & KITCHEN WORKSTATION -->
+    <div id="screen-play" class="hidden">
+      <!-- Top HUD -->
+      <header class="hud-bar">
+        <div class="hud-group">
+          <button class="hud-btn-sm" id="btn-back-menu" title="Về màn hình chính">🏠</button>
+          <div class="hud-pill day-badge" id="hud-day">🌸 Ngày 1</div>
+          <div class="hud-pill coin-badge" id="hud-coins">❤️ <span>0</span></div>
+          <div class="hud-pill combo-badge hidden" id="hud-combo">✨ COMBO x2</div>
+        </div>
+
+        <div class="hud-group hud-center">
+          <div class="star-track-wrap">
+            <div class="star-track">
+              <div class="star-fill" id="hud-star-fill"></div>
+            </div>
+            <div class="star-icons" id="hud-stars">☆☆☆</div>
+          </div>
+          <div class="hud-pill score-badge" id="hud-score">⭐ <span>0</span></div>
+        </div>
+
+        <div class="hud-group">
+          <div class="hud-pill timer-badge" id="hud-timer">⏱ 01:20</div>
+          <button class="hud-btn-sm" id="btn-sound-play" title="Bật/tắt âm thanh">🎵</button>
+          <button class="hud-btn-sm" id="btn-pause" title="Tạm dừng">⏸️</button>
+        </div>
+      </header>
+
+      <!-- Gentle tutorial banner for first-time players -->
+      <div id="tip-banner" class="tip-banner hidden"></div>
+
+      <!-- Interactive Cooking Mini-Game Workbench -->
+      <div id="cooking-workbench" class="wb-overlay hidden">
+        <div class="wb-card clay-panel">
+          <div class="wb-header">
+            <div class="wb-title-row">
+              <strong id="wb-title">🧋 Quầy Pha Trà Sữa</strong>
+              <span id="wb-step-pill" class="wb-step-pill">Bước 1</span>
+            </div>
+            <button class="hud-btn-sm" id="wb-close" title="Đóng bàn nấu">✕</button>
+          </div>
+          <div class="wb-canvas-wrap">
+            <canvas id="wb-canvas"></canvas>
+          </div>
+          <p class="wb-instruction" id="wb-instruction"></p>
+          <div class="wb-controls" id="wb-controls"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Interactive Kitchen Counter -->
+      <section class="kitchen-dock">
+        <!-- Serving Tray Bar (2 slots + quick hint) -->
+        <div class="tray-bar">
+          <div class="tray-label">🍽️ Khay phục vụ:</div>
+          <div class="tray-slots" id="tray-slots">
+            <div class="tray-slot empty" data-slot="0">
+              <span class="tray-slot-text">Trống</span>
+            </div>
+            <div class="tray-slot empty" data-slot="1">
+              <span class="tray-slot-text">Trống</span>
+            </div>
+          </div>
+          <div class="tray-hint" id="tray-hint">Nấu món bên dưới rồi bấm vào khách để giao nhé!</div>
+        </div>
+
+        <!-- 4 Cooking Stations -->
+        <div class="stations-grid" id="stations-grid"></div>
+      </section>
+    </div>
+
+    <!-- MODAL: DAY COMPLETE SUMMARY -->
+    <div id="modal-summary" class="modal-backdrop hidden">
+      <div class="modal-card clay-panel">
+        <div class="modal-ribbon" id="summary-ribbon">🎀 HẾT NGÀY!</div>
+        <h2 id="summary-title">Ngày 1 Hoàn Thành!</h2>
+        <div class="summary-stars" id="summary-stars">⭐⭐⭐</div>
+        <div class="summary-stats">
+          <div class="summary-stat">
+            <span>Khách hài lòng</span>
+            <strong id="sum-served">0</strong>
+          </div>
+          <div class="summary-stat">
+            <span>Combo cao nhất</span>
+            <strong id="sum-combo">x1</strong>
+          </div>
+          <div class="summary-stat">
+            <span>Xu tim kiếm được</span>
+            <strong id="sum-coins">+0 ❤️</strong>
+          </div>
+        </div>
+        <p class="summary-note" id="summary-note"></p>
+        <div class="modal-actions">
+          <button class="btn-secondary-clay" id="btn-sum-shop">🎀 Cửa hàng</button>
+          <button class="btn-secondary-clay" id="btn-sum-replay">🔄 Chơi lại</button>
+          <button class="btn-primary-clay" id="btn-sum-next">➡️ Ngày tiếp theo</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: UPGRADE & 3D DECOR SHOP -->
+    <div id="modal-shop" class="modal-backdrop hidden">
+      <div class="modal-card modal-shop-card clay-panel">
+        <div class="shop-header">
+          <div>
+            <h2>🎀 Cửa Hàng Nâng Cấp &amp; Trang Trí 3D</h2>
+            <p>Đồ trang trí bạn mua sẽ xuất hiện ngay trên quầy 3D của tiệm!</p>
+          </div>
+          <div class="shop-header-right">
+            <div class="stat-pill" id="shop-coins">❤️ <span>0</span> xu</div>
+            <button class="hud-btn-sm" id="btn-close-shop">✕</button>
+          </div>
+        </div>
+        <div class="shop-sections">
+          <div>
+            <h3 class="shop-sec-title">⚡ Nâng Cấp Bếp</h3>
+            <div class="shop-list" id="shop-upgrades"></div>
+          </div>
+          <div>
+            <h3 class="shop-sec-title">🌸 Trang Trí Quầy 3D</h3>
+            <div class="shop-list" id="shop-decor"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: PAUSE -->
+    <div id="modal-pause" class="modal-backdrop hidden">
+      <div class="modal-card clay-panel" style="max-width:360px;">
+        <h2>☕ Nghỉ Giải Lao Một Chút</h2>
+        <p class="summary-note">Quầy bánh đang tạm dừng êm dịu. Bạn muốn tiếp tục chứ?</p>
+        <div class="modal-actions" style="flex-direction:column;">
+          <button class="btn-primary-clay" id="btn-resume">▶️ Tiếp tục chơi</button>
+          <button class="btn-secondary-clay" id="btn-pause-restart">🔄 Chơi lại ngày này</button>
+          <button class="btn-secondary-clay" id="btn-pause-menu">🏠 Về màn hình chọn nhân vật</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
