@@ -392,10 +392,16 @@ export class CookingWorkbench {
       if (!this.active || !this.data || this.data.done) return;
       const p = getPos(e);
 
-      // Active drag movement
+      // Active drag movement -> sync 3D chef eyes & hands in real time!
       if (this.dragItem) {
         this.dragItem.curX = p.x;
         this.dragItem.curY = p.y;
+        const { w, h } = this.getSize();
+        this.callbacks.onAction?.({
+          type: 'drag',
+          nx: (p.x / w) * 2 - 1,
+          ny: (p.y / h) * 2 - 1,
+        });
         return;
       }
 
@@ -438,6 +444,7 @@ export class CookingWorkbench {
       if (this.dragItem) {
         const item = this.dragItem;
         this.dragItem = null;
+        this.callbacks.onAction?.({ type: 'drag_end' });
         const distToTarget = Math.hypot(item.curX - item.targetX, item.curY - item.targetY);
         if (distToTarget <= item.targetR) {
           this.handleDragDropSuccess(item);
@@ -474,6 +481,7 @@ export class CookingWorkbench {
   startHoldPour() {
     if (this.holding) return;
     this.holding = true;
+    this.callbacks.onAction?.({ type: 'pour_start' });
     if (this.station === 'pancake') sound.playSizzle();
     else sound.playPourTick(this.data.fill || 0.2);
   }
@@ -481,6 +489,7 @@ export class CookingWorkbench {
   stopHoldAction() {
     if (!this.holding) return;
     this.holding = false;
+    this.callbacks.onAction?.({ type: 'pour_end' });
     if (!this.active || !this.data || this.data.done) return;
 
     if (this.station === 'boba' && this.data.step === 2 && this.data.fill >= 0.45) {
@@ -504,6 +513,7 @@ export class CookingWorkbench {
     const d = this.data;
     d.pearlCount++;
     sound.playBubbleDrop(d.pearlCount);
+    this.callbacks.onAction?.({ type: 'scoop' });
     const { w, h } = this.getSize();
     const cx = w * 0.54;
     for (let i = 0; i < 3; i++) {
@@ -541,6 +551,7 @@ export class CookingWorkbench {
     d.shakes++;
     d.shakeVel = dir * 24;
     sound.playShake();
+    this.callbacks.onAction?.({ type: 'shake', dir });
     const { w, h } = this.getSize();
     this.spawnSparkles(w * 0.5, h * 0.44, 6);
     if (d.shakes >= d.shakeTarget) {
@@ -555,6 +566,7 @@ export class CookingWorkbench {
     const d = this.data;
     d.hasStraw = true;
     d.step = 5;
+    this.callbacks.onAction?.({ type: 'pipe' });
     const { w, h } = this.getSize();
     this.spawnSparkles(w * 0.5, h * 0.28, 14);
     this.completeDish(d.flavor, d.perfectPour);
@@ -565,6 +577,7 @@ export class CookingWorkbench {
     if (this.station !== 'cupcake' || this.data.step !== 0) return;
     const d = this.data;
     const { w, h } = this.getSize();
+    this.callbacks.onAction?.({ type: 'scoop' });
     if (kind === 'flour' && !d.addedFlour) {
       d.addedFlour = true;
       sound.playBubbleDrop(1);
@@ -586,6 +599,7 @@ export class CookingWorkbench {
     const d = this.data;
     d.whiskProgress = Math.min(1, d.whiskProgress + amount * (this.fastMode ? 1.3 : 1));
     d.whiskAngle += 0.85;
+    this.callbacks.onAction?.({ type: 'whisk', angle: d.whiskAngle });
     if (Math.random() < 0.45) sound.playWhisk();
     if (d.whiskProgress >= 1) {
       d.step = 2;
@@ -616,6 +630,7 @@ export class CookingWorkbench {
     const d = this.data;
     d.frostLayers++;
     sound.playSquirt(d.frostLayers);
+    this.callbacks.onAction?.({ type: 'pipe' });
     const { w, h } = this.getSize();
     this.spawnSparkles(w * 0.48, h * (0.58 - d.frostLayers * 0.08), 9);
     if (d.frostLayers >= 4) {
@@ -643,6 +658,7 @@ export class CookingWorkbench {
     d.flipProgress = 0;
     d.perfectFlip = d.cookTimer >= 0.48 && d.cookTimer <= 0.94;
     sound.playFlip();
+    this.callbacks.onAction?.({ type: 'flip' });
     const { w, h } = this.getSize();
     this.spawnSparkles(w * 0.5, h * 0.42, d.perfectFlip ? 14 : 7);
     this.renderControls();
@@ -654,6 +670,7 @@ export class CookingWorkbench {
     if (d.toppings[key]) return;
     d.toppings[key] = true;
     sound.playSquirt(Object.values(d.toppings).filter(Boolean).length);
+    this.callbacks.onAction?.({ type: 'pipe' });
     const { w, h } = this.getSize();
     this.spawnSparkles(w * 0.44, h * 0.48, 10);
     if (d.toppings.butter && d.toppings.honey && d.toppings.berry) {
@@ -670,6 +687,7 @@ export class CookingWorkbench {
     const d = this.data;
     const { w, h } = this.getSize();
     const tx = w * 0.5 + (d.currentIdx - 1) * 62;
+    this.callbacks.onAction?.({ type: 'pipe' });
     if (d.subStage === 0) {
       d.subStage = 1;
       sound.playSquirt(d.currentIdx);
@@ -702,6 +720,7 @@ export class CookingWorkbench {
     this.data.done = true;
     this.holding = false;
     this.dragItem = null;
+    this.callbacks.onAction?.({ type: 'complete', perfect: isPerfect });
     const item = MENU_ITEMS[itemId];
     this.stepPillEl.textContent = isPerfect ? '✨ SIÊU NGON! +20% XU' : '🎀 HOÀN THÀNH!';
     this.stepPillEl.className = 'wb-step-pill perfect';
@@ -871,6 +890,7 @@ export class CookingWorkbench {
         d.needlePos += d.needleDir * dt * spd;
         if (d.needlePos >= 0.95) { d.needlePos = 0.95; d.needleDir = -1; }
         if (d.needlePos <= 0.05) { d.needlePos = 0.05; d.needleDir = 1; }
+        this.callbacks.onAction?.({ type: 'oven_watch', needle: d.needlePos });
       }
     } else if (this.station === 'pancake') {
       if (d.step === 0 && this.holding && !d.done) {

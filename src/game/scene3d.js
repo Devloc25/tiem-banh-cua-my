@@ -1010,6 +1010,19 @@ export class CafeScene3D {
     this.focusedStation = null;
     this.stationMeshes = {};
     this.stationSteam = [];
+    this.stationPancake3D = null;
+    this.stationPancakeFlip = 0; // 0..1 when flipping in 3D!
+    this.stationBobaCup3D = null;
+    this.chefAction = {
+      type: 'idle',
+      timer: 0,
+      dir: 1,
+      nx: 0,
+      ny: 0,
+      holding: false,
+      whiskAngle: 0,
+      needle: 0.5,
+    };
     this.customers = new Map();
     this.trayMeshes = [null, null];
     this.particles = [];
@@ -1221,6 +1234,7 @@ export class CafeScene3D {
     bTank2.position.set(0.16, 1.02, 0);
     const bCup = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.09, 0.22, 14), glossyMat(0xff9ebb, 0.24));
     bCup.position.set(0, 0.12, 0.32);
+    this.stationBobaCup3D = bCup;
     bobaG.add(bBase, bTop, bSpout, bTank, bTank2, bCup);
     tagStation(bobaG, 'boba');
 
@@ -1254,11 +1268,14 @@ export class CafeScene3D {
     stove.castShadow = true;
     const griddle = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.31, 0.07, 22), velvetMat(0xfff5f8, 0.35));
     griddle.position.set(0, 0.19, 0);
+    const pancakePivot = new THREE.Group();
+    pancakePivot.position.set(0, 0.24, 0);
     const pCake = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.21, 0.06, 18), velvetMat(0xf5c377, 0.45));
-    pCake.position.set(0, 0.24, 0);
     const pButter = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.09), glossyMat(0xffe873, 0.25));
-    pButter.position.set(0, 0.29, 0);
-    panG.add(stove, griddle, pCake, pButter);
+    pButter.position.set(0, 0.05, 0);
+    pancakePivot.add(pCake, pButter);
+    this.stationPancake3D = pancakePivot;
+    panG.add(stove, griddle, pancakePivot);
     // Cute rising steam puffs above griddle
     for (let i = 0; i < 3; i++) {
       const puff = new THREE.Mesh(
@@ -1303,6 +1320,16 @@ export class CafeScene3D {
 
   focusStation(stationId) {
     this.focusedStation = stationId || null;
+    this.chefAction = {
+      type: 'idle',
+      timer: 0,
+      dir: 1,
+      nx: 0,
+      ny: 0,
+      holding: false,
+      whiskAngle: 0,
+      needle: 0.5,
+    };
     if (stationId && this.stationPositions[stationId] !== undefined) {
       const sx = this.stationPositions[stationId];
       this.chefTargetX = sx * 0.72;
@@ -1312,6 +1339,75 @@ export class CafeScene3D {
       this.chefCooking = false;
     }
     this.applyCameraForViewport(false);
+  }
+
+  // Real-time synchronization between player's workbench gesture & the 3D chef + 3D props!
+  syncChefAction(payload) {
+    if (!payload) return;
+    const a = this.chefAction;
+    const stationX = this.focusedStation ? this.stationPositions[this.focusedStation] : 0;
+    const sparkOrigin = new THREE.Vector3(stationX, 2.05, 0.35);
+
+    switch (payload.type) {
+      case 'drag':
+        a.type = 'drag';
+        a.nx = Math.max(-1, Math.min(1, payload.nx || 0));
+        a.ny = Math.max(-1, Math.min(1, payload.ny || 0));
+        a.timer = 0.25;
+        break;
+      case 'drag_end':
+        if (a.type === 'drag') {
+          a.type = 'idle';
+          a.nx = 0;
+          a.ny = 0;
+        }
+        break;
+      case 'scoop':
+      case 'pipe':
+        a.type = payload.type;
+        a.timer = 0.38;
+        this.spawnHeartBurst(sparkOrigin, 5);
+        break;
+      case 'pour_start':
+        a.type = 'pour';
+        a.holding = true;
+        break;
+      case 'pour_end':
+        a.holding = false;
+        if (a.type === 'pour') a.type = 'idle';
+        break;
+      case 'shake':
+        a.type = 'shake';
+        a.dir = payload.dir || (a.dir * -1);
+        a.timer = 0.36;
+        if (this.chefMesh) this.chefMesh.userData.happyTimer = Math.max(this.chefMesh.userData.happyTimer, 0.32);
+        this.spawnHeartBurst(sparkOrigin, 4);
+        break;
+      case 'whisk':
+        a.type = 'whisk';
+        a.whiskAngle = payload.angle || (a.whiskAngle + 0.9);
+        a.timer = 0.35;
+        break;
+      case 'oven_watch':
+        if (!a.holding && a.timer <= 0) {
+          a.type = 'oven_watch';
+          a.needle = payload.needle ?? 0.5;
+        }
+        break;
+      case 'flip':
+        a.type = 'flip';
+        a.timer = 0.55;
+        this.stationPancakeFlip = 0.001; // Launch 3D pancake mid-air flip!
+        if (this.chefMesh) this.chefMesh.userData.happyTimer = Math.max(this.chefMesh.userData.happyTimer, 0.55);
+        this.spawnHeartBurst(sparkOrigin, 8);
+        break;
+      case 'complete':
+        a.type = 'idle';
+        a.holding = false;
+        this.triggerChefHappy(1.1);
+        this.spawnHeartBurst(sparkOrigin, 10);
+        break;
+    }
   }
 
   buildDecorations() {
@@ -1729,22 +1825,113 @@ export class CafeScene3D {
     }
     const speed = isHappy ? 12 : 3.2;
     const amp = isHappy ? 0.14 : 0.036;
-    u.bodyPivot.position.y = Math.abs(Math.sin(this.time * speed + u.phase)) * amp;
-    // Cute gentle head tilt
-    u.headGroup.rotation.z = Math.sin(this.time * 2.1 + u.phase) * 0.06;
+    let targetBodyY = Math.abs(Math.sin(this.time * speed + u.phase)) * amp;
+    let targetBodyRoll = 0;
+    let targetHeadZ = Math.sin(this.time * 2.1 + u.phase) * 0.06;
+    let targetHeadY = 0;
+    let targetHeadX = 0;
+    let targetLeftArmZ = Math.sin(this.time * 3 + u.phase) * 0.08;
+    let targetRightArmZ = -Math.sin(this.time * 3 + u.phase) * 0.08;
+    let targetLeftArmX = 0;
+    let targetRightArmX = 0;
 
-    if (isHappy) {
-      u.leftArmPivot.rotation.z = 1.65 + Math.sin(this.time * 16) * 0.35;
-      u.rightArmPivot.rotation.z = -1.65 - Math.sin(this.time * 16) * 0.35;
-    } else if (mesh === this.chefMesh && this.chefCooking) {
-      // Energetic cute cooking whisking motion!
-      u.leftArmPivot.rotation.z = 0.45 + Math.sin(this.time * 14) * 0.28;
-      u.rightArmPivot.rotation.z = -0.85 + Math.cos(this.time * 16) * 0.42;
-      u.bodyPivot.position.y = Math.abs(Math.sin(this.time * 9)) * 0.08;
-    } else {
-      u.leftArmPivot.rotation.z = Math.sin(this.time * 3 + u.phase) * 0.08;
-      u.rightArmPivot.rotation.z = -Math.sin(this.time * 3 + u.phase) * 0.08;
+    if (mesh === this.chefMesh && this.focusedStation) {
+      const a = this.chefAction;
+      if (a.timer > 0) {
+        a.timer = Math.max(0, a.timer - dt);
+        if (a.timer === 0 && !a.holding && a.type !== 'oven_watch') {
+          a.type = 'idle';
+        }
+      }
+
+      if (a.type === 'drag') {
+        // Look and reach smoothly toward the player's dragged ingredient!
+        targetHeadY = a.nx * 0.42;
+        targetHeadX = 0.12 + a.ny * 0.18;
+        targetHeadZ = -a.nx * 0.16;
+        targetBodyRoll = -a.nx * 0.09;
+        targetLeftArmZ = 0.65 - a.nx * 0.45;
+        targetRightArmZ = -0.65 - a.nx * 0.45;
+        targetLeftArmX = -0.55 + a.ny * 0.25;
+        targetRightArmX = -0.55 + a.ny * 0.25;
+      } else if (a.type === 'pour' && a.holding) {
+        // Lean forward holding dispenser spout while tea/batter pours!
+        targetHeadX = 0.22;
+        targetHeadZ = Math.sin(this.time * 10) * 0.04;
+        targetBodyY = 0.02 + Math.sin(this.time * 18) * 0.015;
+        targetLeftArmZ = 0.55;
+        targetRightArmZ = -0.55;
+        targetLeftArmX = -0.78;
+        targetRightArmX = -0.78;
+      } else if (a.type === 'shake') {
+        // Both arms raised shaking left & right in sync with player's shake!
+        const s = a.dir * Math.sin((a.timer / 0.36) * Math.PI);
+        targetBodyRoll = s * 0.22;
+        targetBodyY = Math.abs(s) * 0.12;
+        targetHeadZ = s * 0.24;
+        targetLeftArmZ = 1.55 + s * 0.45;
+        targetRightArmZ = -1.55 + s * 0.45;
+        targetLeftArmX = -0.4;
+        targetRightArmX = -0.4;
+      } else if (a.type === 'whisk') {
+        // Swirl right whisk arm in lively circles synced to player's whisk angle!
+        targetHeadX = 0.18;
+        targetHeadZ = Math.cos(a.whiskAngle) * 0.12;
+        targetBodyY = 0.04 + Math.abs(Math.sin(a.whiskAngle)) * 0.05;
+        targetLeftArmZ = 0.45;
+        targetLeftArmX = -0.45;
+        targetRightArmZ = -0.75 + Math.sin(a.whiskAngle) * 0.45;
+        targetRightArmX = -0.65 + Math.cos(a.whiskAngle) * 0.38;
+      } else if (a.type === 'oven_watch') {
+        // Head follows the moving oven timing needle left-to-right!
+        const n = (a.needle - 0.5) * 2;
+        targetHeadY = n * 0.42;
+        targetHeadZ = -n * 0.12;
+        targetHeadX = 0.12;
+        targetLeftArmZ = 0.32;
+        targetRightArmZ = -0.32;
+      } else if (a.type === 'flip') {
+        // Energetic upward toss jump while flipping pancake!
+        const p = Math.sin((a.timer / 0.55) * Math.PI);
+        targetBodyY = p * 0.28;
+        targetHeadX = -p * 0.28;
+        targetLeftArmZ = 1.85 * p + 0.3;
+        targetRightArmZ = -1.85 * p - 0.3;
+        targetLeftArmX = -0.5 * p;
+        targetRightArmX = -0.5 * p;
+      } else if (a.type === 'scoop' || a.type === 'pipe') {
+        // Cute tactile downward dab/press bounce
+        const p = Math.sin((a.timer / 0.38) * Math.PI);
+        targetBodyY = p * 0.1;
+        targetHeadX = 0.18 * p;
+        targetRightArmZ = -0.95 - p * 0.4;
+        targetRightArmX = -0.7 * p;
+        targetLeftArmZ = 0.5 + p * 0.25;
+      } else if (isHappy) {
+        targetLeftArmZ = 1.65 + Math.sin(this.time * 16) * 0.35;
+        targetRightArmZ = -1.65 - Math.sin(this.time * 16) * 0.35;
+      } else {
+        // Attentive idle ready-to-cook posture
+        targetHeadX = 0.08;
+        targetLeftArmZ = 0.35 + Math.sin(this.time * 4) * 0.08;
+        targetRightArmZ = -0.45 - Math.sin(this.time * 4) * 0.08;
+        targetRightArmX = -0.25;
+      }
+    } else if (isHappy) {
+      targetLeftArmZ = 1.65 + Math.sin(this.time * 16) * 0.35;
+      targetRightArmZ = -1.65 - Math.sin(this.time * 16) * 0.35;
     }
+
+    const k = Math.min(1, dt * 16);
+    u.bodyPivot.position.y = THREE.MathUtils.lerp(u.bodyPivot.position.y, targetBodyY, k);
+    u.bodyPivot.rotation.z = THREE.MathUtils.lerp(u.bodyPivot.rotation.z, targetBodyRoll, k);
+    u.headGroup.rotation.z = THREE.MathUtils.lerp(u.headGroup.rotation.z, targetHeadZ, k);
+    u.headGroup.rotation.y = THREE.MathUtils.lerp(u.headGroup.rotation.y, targetHeadY, k);
+    u.headGroup.rotation.x = THREE.MathUtils.lerp(u.headGroup.rotation.x, targetHeadX, k);
+    u.leftArmPivot.rotation.z = THREE.MathUtils.lerp(u.leftArmPivot.rotation.z, targetLeftArmZ, k);
+    u.rightArmPivot.rotation.z = THREE.MathUtils.lerp(u.rightArmPivot.rotation.z, targetRightArmZ, k);
+    u.leftArmPivot.rotation.x = THREE.MathUtils.lerp(u.leftArmPivot.rotation.x, targetLeftArmX, k);
+    u.rightArmPivot.rotation.x = THREE.MathUtils.lerp(u.rightArmPivot.rotation.x, targetRightArmX, k);
 
     if (u.tailPivot) {
       u.tailPivot.rotation.y = Math.sin(this.time * (isHappy ? 12 : 5) + u.phase) * 0.35;
@@ -1791,6 +1978,28 @@ export class CafeScene3D {
         this.chefMesh.position.x += dx * Math.min(1, dt * 6.5);
         const targetRot = this.focusedStation ? Math.sign(this.stationPositions[this.focusedStation]) * 0.25 : 0;
         this.chefMesh.rotation.y += (targetRot - this.chefMesh.rotation.y) * Math.min(1, dt * 6);
+      }
+    }
+
+    // Animate 3D pancake mid-air 360-degree flip synced with player's flip!
+    if (this.stationPancake3D && this.stationPancakeFlip > 0) {
+      this.stationPancakeFlip += dt * 2.2;
+      if (this.stationPancakeFlip >= 1) {
+        this.stationPancakeFlip = 0;
+        this.stationPancake3D.position.y = 0.24;
+        this.stationPancake3D.rotation.x = 0;
+      } else {
+        this.stationPancake3D.position.y = 0.24 + Math.sin(this.stationPancakeFlip * Math.PI) * 0.95;
+        this.stationPancake3D.rotation.x = this.stationPancakeFlip * Math.PI * 2;
+      }
+    }
+
+    // Subtle wiggle on 3D Boba cup when shaking or pouring
+    if (this.stationBobaCup3D) {
+      if (this.focusedStation === 'boba' && this.chefAction.type === 'shake') {
+        this.stationBobaCup3D.position.x = Math.sin(this.time * 36) * 0.08;
+      } else {
+        this.stationBobaCup3D.position.x = THREE.MathUtils.lerp(this.stationBobaCup3D.position.x, 0, Math.min(1, dt * 12));
       }
     }
 

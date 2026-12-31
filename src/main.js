@@ -79,6 +79,9 @@ const workbench = new CookingWorkbench(
         renderStations();
       }
     },
+    onAction: (payload) => {
+      scene3d.syncChefAction(payload);
+    },
     onClose: () => {
       exitStationVisuals();
     },
