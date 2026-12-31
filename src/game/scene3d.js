@@ -1006,6 +1006,10 @@ export class CafeScene3D {
     this.chefMesh = null;
     this.chefType = 'chibi';
     this.chefCooking = false;
+    this.chefTargetX = 0;
+    this.focusedStation = null;
+    this.stationMeshes = {};
+    this.stationSteam = [];
     this.customers = new Map();
     this.trayMeshes = [null, null];
     this.particles = [];
@@ -1148,6 +1152,7 @@ export class CafeScene3D {
       this.counterGroup.add(mat);
     });
     this.counterGroup.add(deskBase, deskTop);
+    this.buildCounterStations3D();
     this.scene.add(this.counterGroup);
 
     // Giant Macaron Pedestal with piped cream pearls (for Menu Character Select!)
@@ -1175,6 +1180,138 @@ export class CafeScene3D {
     this.scene.add(this.pedestalGroup);
 
     this.buildDecorations();
+  }
+
+  buildCounterStations3D() {
+    this.stationPositions = {
+      boba: -2.45,
+      cupcake: -1.45,
+      pancake: 1.45,
+      macaron: 2.45,
+    };
+
+    const tagStation = (group, id) => {
+      group.userData.stationId = id;
+      group.traverse((ch) => {
+        ch.userData.stationId = id;
+      });
+      this.stationMeshes[id] = group;
+      this.counterGroup.add(group);
+    };
+
+    // 1. BOBA MILK TEA MACHINE 3D (x = -2.45)
+    const bobaG = new THREE.Group();
+    bobaG.position.set(this.stationPositions.boba, 1.3, 0.28);
+    const bBase = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.78, 0.56), velvetMat(0xffb8cf, 0.4));
+    bBase.position.y = 0.39;
+    bBase.castShadow = true;
+    const bTop = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.14, 0.62), velvetMat(0xfff7f2, 0.38));
+    bTop.position.y = 0.82;
+    const bSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.16, 12), glossyMat(0xff6b9d, 0.25));
+    bSpout.position.set(0, 0.56, 0.3);
+    const bTank = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.16, 0.34, 16),
+      glossyMat(0xffd6e7, 0.18, 0.05, { transparent: true, opacity: 0.85 })
+    );
+    bTank.position.set(-0.14, 1.04, 0);
+    const bTank2 = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.14, 0.3, 16),
+      glossyMat(0xb8f2e6, 0.18, 0.05, { transparent: true, opacity: 0.85 })
+    );
+    bTank2.position.set(0.16, 1.02, 0);
+    const bCup = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.09, 0.22, 14), glossyMat(0xff9ebb, 0.24));
+    bCup.position.set(0, 0.12, 0.32);
+    bobaG.add(bBase, bTop, bSpout, bTank, bTank2, bCup);
+    tagStation(bobaG, 'boba');
+
+    // 2. MINI CUPCAKE OVEN 3D (x = -1.45)
+    const cupG = new THREE.Group();
+    cupG.position.set(this.stationPositions.cupcake, 1.3, 0.28);
+    const ovenBody = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.62, 0.54), velvetMat(0xffcde0, 0.42));
+    ovenBody.position.y = 0.31;
+    ovenBody.castShadow = true;
+    const ovenWin = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.32, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0xfff0c2, emissive: 0xffcf70, emissiveIntensity: 0.55, roughness: 0.25 })
+    );
+    ovenWin.position.set(-0.06, 0.32, 0.26);
+    const knob1 = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 12), glossyMat(0xff75a0, 0.25));
+    knob1.rotation.x = Math.PI / 2;
+    knob1.position.set(0.26, 0.4, 0.28);
+    const knob2 = knob1.clone();
+    knob2.position.y = 0.24;
+    const miniCake = createFoodMesh3D('cupcake');
+    miniCake.scale.setScalar(0.58);
+    miniCake.position.set(0, 0.62, 0);
+    cupG.add(ovenBody, ovenWin, knob1, knob2, miniCake);
+    tagStation(cupG, 'cupcake');
+
+    // 3. PANCAKE GRIDDLE 3D (x = +1.45)
+    const panG = new THREE.Group();
+    panG.position.set(this.stationPositions.pancake, 1.3, 0.28);
+    const stove = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.16, 0.6), velvetMat(0xffb8cf, 0.42));
+    stove.position.y = 0.08;
+    stove.castShadow = true;
+    const griddle = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.31, 0.07, 22), velvetMat(0xfff5f8, 0.35));
+    griddle.position.set(0, 0.19, 0);
+    const pCake = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.21, 0.06, 18), velvetMat(0xf5c377, 0.45));
+    pCake.position.set(0, 0.24, 0);
+    const pButter = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.09), glossyMat(0xffe873, 0.25));
+    pButter.position.set(0, 0.29, 0);
+    panG.add(stove, griddle, pCake, pButter);
+    // Cute rising steam puffs above griddle
+    for (let i = 0; i < 3; i++) {
+      const puff = new THREE.Mesh(
+        new THREE.SphereGeometry(0.065, 10, 10),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 })
+      );
+      puff.position.set((i - 1) * 0.11, 0.42 + i * 0.14, 0);
+      puff.userData.phase = i * 2.1;
+      panG.add(puff);
+      this.stationSteam.push(puff);
+    }
+    tagStation(panG, 'pancake');
+
+    // 4. MACARON DISPLAY CASE 3D (x = +2.45)
+    const macG = new THREE.Group();
+    macG.position.set(this.stationPositions.macaron, 1.3, 0.28);
+    const trayBase = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.14, 0.56), velvetMat(0xffe4ef, 0.4));
+    trayBase.position.y = 0.07;
+    trayBase.castShadow = true;
+    const dome = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.34, 0.4, 20),
+      glossyMat(0xfff9fc, 0.12, 0.02, { transparent: true, opacity: 0.38 })
+    );
+    dome.position.y = 0.34;
+    const macDisplay = createFoodMesh3D('macaron');
+    macDisplay.scale.setScalar(0.85);
+    macDisplay.position.set(0, 0.14, 0);
+    const topBow = createRibbonBow(0xff75a0, 0xffd6e7, 0.85);
+    topBow.position.set(0, 0.57, 0);
+    macG.add(trayBase, dome, macDisplay, topBow);
+    tagStation(macG, 'macaron');
+  }
+
+  syncUnlockedStations3D(unlockedIds = []) {
+    Object.entries(this.stationMeshes).forEach(([id, group]) => {
+      const unlocked = unlockedIds.includes(id);
+      group.visible = true;
+      group.scale.setScalar(unlocked ? 1 : 0.72);
+      group.userData.unlocked = unlocked;
+    });
+  }
+
+  focusStation(stationId) {
+    this.focusedStation = stationId || null;
+    if (stationId && this.stationPositions[stationId] !== undefined) {
+      const sx = this.stationPositions[stationId];
+      this.chefTargetX = sx * 0.72;
+      this.chefCooking = true;
+    } else {
+      this.chefTargetX = 0;
+      this.chefCooking = false;
+    }
+    this.applyCameraForViewport(false);
   }
 
   buildDecorations() {
@@ -1291,19 +1428,31 @@ export class CafeScene3D {
         this.camLookTarget.set(0, 0.68, 0.35);
       }
     } else {
-      if (isPortrait) {
+      if (this.focusedStation && this.stationPositions[this.focusedStation] !== undefined) {
+        // Cinematic zoom-in right into the chosen 3D cooking / drink station!
+        const sx = this.stationPositions[this.focusedStation];
+        if (isPortrait) {
+          this.camPosTarget.set(sx * 0.88, 2.75, 4.65);
+          this.camLookTarget.set(sx * 0.92, 1.35, 0.25);
+        } else {
+          this.camPosTarget.set(sx * 0.85, 2.55, 3.85);
+          this.camLookTarget.set(sx * 0.9, 1.48, 0.25);
+        }
+      } else if (isPortrait) {
         // Portrait mobile gameplay: wide comfortable margin so all 3 customers + elevated chef fit cleanly inside 390px
         this.camPosTarget.set(0, 4.7, 12.25);
         this.camLookTarget.set(0, 0.25, 0.5);
         if (this.chefMesh) {
-          this.chefMesh.position.set(0, 0.92, -0.92);
+          this.chefMesh.position.y = 0.92;
+          this.chefMesh.position.z = -0.92;
           this.chefMesh.scale.setScalar(1.06);
         }
       } else {
         this.camPosTarget.set(0, 3.85, 8.95);
         this.camLookTarget.set(0, 0.92, 0.55);
         if (this.chefMesh) {
-          this.chefMesh.position.set(0, 0.68, -0.82);
+          this.chefMesh.position.y = 0.68;
+          this.chefMesh.position.z = -0.82;
           this.chefMesh.scale.setScalar(1.08);
         }
       }
@@ -1325,6 +1474,9 @@ export class CafeScene3D {
 
   setMode(mode) {
     this.mode = mode;
+    this.focusedStation = null;
+    this.chefTargetX = 0;
+    this.chefCooking = false;
     if (mode === 'menu') {
       this.counterGroup.visible = false;
       this.pedestalGroup.visible = true;
@@ -1537,6 +1689,7 @@ export class CafeScene3D {
     }
 
     if (this.mode === 'play') {
+      // 1. Check 3D customers first
       const custMeshes = [];
       this.customers.forEach((rec) => {
         if (!rec.leaving) custMeshes.push(rec.mesh);
@@ -1549,6 +1702,19 @@ export class CafeScene3D {
         }
         if (obj && obj.userData.customerId !== undefined) {
           this.callbacks.onCustomerClick?.(obj.userData.customerId);
+          return;
+        }
+      }
+
+      // 2. Check clicking directly on any 3D kitchen station on the counter!
+      if (!this.focusedStation) {
+        const stationList = Object.values(this.stationMeshes).filter((g) => g.userData.unlocked);
+        const stHits = this.raycaster.intersectObjects(stationList, true);
+        if (stHits.length > 0) {
+          const stId = stHits[0].object.userData.stationId;
+          if (stId) {
+            this.callbacks.onStationClick?.(stId);
+          }
         }
       }
     }
@@ -1619,8 +1785,28 @@ export class CafeScene3D {
         this.chefMesh.rotation.y = this.chefPreviewYaw;
       } else if (this.mode === 'menu') {
         this.chefMesh.rotation.y = this.chefPreviewYaw;
+      } else if (this.mode === 'play') {
+        // Chef playfully hops over to the active cooking/drink station!
+        const dx = this.chefTargetX - this.chefMesh.position.x;
+        this.chefMesh.position.x += dx * Math.min(1, dt * 6.5);
+        const targetRot = this.focusedStation ? Math.sign(this.stationPositions[this.focusedStation]) * 0.25 : 0;
+        this.chefMesh.rotation.y += (targetRot - this.chefMesh.rotation.y) * Math.min(1, dt * 6);
       }
     }
+
+    // Animate 3D counter stations (gentle steam puffs & inviting subtle bob)
+    this.stationSteam.forEach((puff) => {
+      const phase = (this.time * 1.4 + puff.userData.phase) % 1;
+      puff.position.y = 0.36 + phase * 0.42;
+      puff.scale.setScalar(0.7 + phase * 0.65);
+      puff.material.opacity = (1 - phase) * 0.55;
+    });
+    Object.entries(this.stationMeshes).forEach(([id, grp]) => {
+      if (!grp.userData.unlocked) return;
+      const isFocused = this.focusedStation === id;
+      const targetS = isFocused ? 1.09 : 1.0;
+      grp.scale.lerp(new THREE.Vector3(targetS, targetS, targetS), Math.min(1, dt * 8));
+    });
 
     for (const [id, rec] of this.customers.entries()) {
       this.animateCharacter(rec.mesh, dt);

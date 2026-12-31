@@ -137,17 +137,21 @@ export class CookingWorkbench {
   }
 
   resizeCanvas() {
-    const rect = this.canvas.getBoundingClientRect();
-    if (!rect.width) return;
+    // Use clientWidth/clientHeight (unaffected by CSS transform: scale() zoom-in animation!)
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    if (!w || !h) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = Math.floor(rect.width * dpr);
-    this.canvas.height = Math.floor(rect.height * dpr);
+    this.canvas.width = Math.floor(w * dpr);
+    this.canvas.height = Math.floor(h * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
   getSize() {
-    const r = this.canvas.getBoundingClientRect();
-    return { w: r.width || 440, h: r.height || 220 };
+    return {
+      w: this.canvas.clientWidth || 440,
+      h: this.canvas.clientHeight || 215,
+    };
   }
 
   spawnSparkles(x, y, count = 8, colors = ['#FF75A0', '#FFE8A3', '#B8F2E6', '#FFFFFF']) {
@@ -1001,22 +1005,76 @@ export class CookingWorkbench {
     });
   }
 
+  // Draw themed pastel room backdrop inside each cooking station!
+  drawStationBackdrop(ctx, w, h) {
+    // Soft striped bakery wall matching the 3D café
+    const stripeW = 28;
+    for (let x = 0; x < w; x += stripeW) {
+      ctx.fillStyle = Math.floor(x / stripeW) % 2 === 0 ? '#FFF7FA' : '#FFEBF3';
+      ctx.fillRect(x, 0, stripeW, h);
+    }
+
+    // Counter table ledge at bottom
+    ctx.fillStyle = '#FFDCE9';
+    ctx.fillRect(0, h * 0.78, w, h * 0.22);
+    ctx.fillStyle = '#F5A6C2';
+    ctx.fillRect(0, h * 0.78, w, 3);
+
+    // Scalloped cute awning at top edge
+    const scR = 16;
+    for (let x = 0; x <= w + scR; x += scR * 2) {
+      ctx.beginPath();
+      ctx.arc(x, 0, scR, 0, Math.PI);
+      ctx.fillStyle = Math.floor(x / (scR * 2)) % 2 === 0 ? 'rgba(255, 166, 196, 0.55)' : 'rgba(255, 255, 255, 0.85)';
+      ctx.fill();
+    }
+
+    // Station-specific lively props in background!
+    if (this.station === 'boba') {
+      // Milk tea dispenser spout overhead
+      ctx.fillStyle = '#FF9EBB';
+      ctx.beginPath();
+      ctx.roundRect(w * 0.5 - 28, -4, 56, 26, 10);
+      ctx.fill();
+      ctx.fillStyle = '#FF6B9D';
+      ctx.fillRect(w * 0.5 - 9, 20, 18, 12);
+    } else if (this.station === 'pancake') {
+      // Rising cozy steam wisps on left & right of griddle
+      for (let i = 0; i < 4; i++) {
+        const phase = (this.time * 0.9 + i * 0.28) % 1;
+        const sx = w * (0.28 + i * 0.14) + Math.sin(this.time * 3 + i) * 5;
+        const sy = h * 0.55 - phase * 65;
+        ctx.save();
+        ctx.globalAlpha = (1 - phase) * 0.45;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(sx, sy, 6 + phase * 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (this.station === 'cupcake') {
+      // Warm fairy light bulbs across top of baking nook
+      for (let i = 1; i <= 5; i++) {
+        const bx = (w / 6) * i;
+        const glow = 0.5 + Math.sin(this.time * 4 + i) * 0.35;
+        ctx.fillStyle = `rgba(255, 224, 130, ${glow})`;
+        ctx.beginPath();
+        ctx.arc(bx, 18, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (this.station === 'macaron') {
+      // Decorative pastel polka ribbon strip along back wall
+      ctx.fillStyle = 'rgba(255, 182, 206, 0.28)';
+      ctx.fillRect(0, h * 0.26, w, 12);
+    }
+  }
+
   draw() {
     const ctx = this.ctx;
     const { w, h } = this.getSize();
     ctx.clearRect(0, 0, w, h);
 
-    // Soft pastel polka-dot counter mat
-    ctx.fillStyle = '#FFF5F9';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(255, 182, 206, 0.22)';
-    for (let gx = 18; gx < w; gx += 34) {
-      for (let gy = 18; gy < h; gy += 34) {
-        ctx.beginPath();
-        ctx.arc(gx + (gy % 68 === 18 ? 0 : 14), gy, 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
+    this.drawStationBackdrop(ctx, w, h);
 
     if (this.station === 'boba') this.drawBoba(ctx, w, h);
     else if (this.station === 'cupcake') this.drawCupcake(ctx, w, h);

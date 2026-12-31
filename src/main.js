@@ -18,6 +18,9 @@ const scene3d = new CafeScene3D(canvas, {
   onCustomerClick: (customerId) => {
     handleServeCustomer(customerId);
   },
+  onStationClick: (stationId) => {
+    openCookingStation(stationId);
+  },
 });
 
 // Apply initial saved chef & 3D decor
@@ -31,10 +34,23 @@ const screenPlay = document.getElementById('screen-play');
 const bubblesLayer = document.getElementById('customer-bubbles');
 const fxLayer = document.getElementById('floating-fx');
 const tipBanner = document.getElementById('tip-banner');
+const kitchenDock = document.querySelector('.kitchen-dock');
+let openStationTimer = null;
 
 const modalSummary = document.getElementById('modal-summary');
 const modalShop = document.getElementById('modal-shop');
 const modalPause = document.getElementById('modal-pause');
+
+function exitStationVisuals() {
+  if (openStationTimer) {
+    clearTimeout(openStationTimer);
+    openStationTimer = null;
+  }
+  state.cookingFocus = false;
+  scene3d.focusStation(null);
+  bubblesLayer.classList.remove('station-dim');
+  kitchenDock.classList.remove('in-station');
+}
 
 // Interactive hands-on cooking workbench
 const workbench = new CookingWorkbench(
@@ -49,14 +65,13 @@ const workbench = new CookingWorkbench(
   },
   {
     onComplete: (itemId, isPerfect) => {
-      state.cookingFocus = false;
-      scene3d.setChefCooking(false);
+      exitStationVisuals();
       if (state.addToTray(itemId, isPerfect)) {
         const item = MENU_ITEMS[itemId];
-        scene3d.triggerChefHappy(0.8);
+        scene3d.triggerChefHappy(0.95);
         spawnFloatingText(
           window.innerWidth * 0.5,
-          window.innerHeight * 0.58,
+          window.innerHeight * 0.52,
           isPerfect ? `✨ ${item.emoji} Siêu Ngon! (+20% xu)` : `🎀 ${item.emoji} Đã lên khay!`,
           isPerfect ? '#D98200' : '#E55C8A'
         );
@@ -65,8 +80,7 @@ const workbench = new CookingWorkbench(
       }
     },
     onClose: () => {
-      state.cookingFocus = false;
-      scene3d.setChefCooking(false);
+      exitStationVisuals();
     },
   }
 );
@@ -245,6 +259,8 @@ function startSelectedDay(dayNum = state.selectedDay) {
   scene3d.applyDecor(state.save.decor);
 
   state.startDay(dayNum);
+  scene3d.syncUnlockedStations3D(state.dayConfig.unlockedStations);
+  exitStationVisuals();
   renderHud();
   renderTray();
   renderStations();
@@ -430,16 +446,27 @@ window.addEventListener('pointerup', (e) => {
 });
 
 function openCookingStation(stationId) {
-  if (!state.running || state.paused) return;
+  if (!state.running || state.paused || workbench.active) return;
   if (!state.dayConfig.unlockedStations.includes(stationId)) return;
   if (!state.hasTraySpace()) {
     sound.playSoftError();
     spawnFloatingText(window.innerWidth * 0.5, window.innerHeight * 0.65, '🍽️ Khay đầy 2 món! Hãy giao khách trước nhé!', '#B34D72');
     return;
   }
+  // Step 1: Cinematic 3D camera swoop into the chosen station + chef hops over!
   state.cookingFocus = true;
-  scene3d.setChefCooking(true);
-  workbench.open(stationId, { fastMode: state.hasUpgrade('fast_cook') });
+  sound.playFlip();
+  scene3d.focusStation(stationId);
+  bubblesLayer.classList.add('station-dim');
+  kitchenDock.classList.add('in-station');
+
+  // Step 2: Smoothly zoom-in the themed cooking station stage as camera arrives!
+  if (openStationTimer) clearTimeout(openStationTimer);
+  openStationTimer = setTimeout(() => {
+    openStationTimer = null;
+    if (!state.running || state.paused) return;
+    workbench.open(stationId, { fastMode: state.hasUpgrade('fast_cook') });
+  }, 210);
 }
 
 function renderStations() {
@@ -448,60 +475,26 @@ function renderStations() {
   const full = !state.hasTraySpace();
 
   const stationDefs = [
-    {
-      id: 'boba',
-      title: '🧋 Trà Sữa Boba',
-      unlockDay: 1,
-      sub: 'Kéo trân châu • Rót • Lắc • Cắm ống',
-      btnText: '🧋 Pha Trà Sữa!',
-      btnCls: 'highlight',
-    },
-    {
-      id: 'cupcake',
-      title: '🧁 Cupcake Kem',
-      unlockDay: 2,
-      sub: 'Kéo bột • Khuấy • Nướng • Kéo kem',
-      btnText: '🧁 Làm Cupcake!',
-      btnCls: 'highlight',
-    },
-    {
-      id: 'pancake',
-      title: '🥞 Pancake Dâu',
-      unlockDay: 3,
-      sub: 'Đổ bột • Vuốt lật • Kéo Bơ & Dâu',
-      btnText: '🥞 Chiên Pancake!',
-      btnCls: 'butter',
-    },
-    {
-      id: 'macaron',
-      title: '🍬 Hộp Macaron',
-      unlockDay: 4,
-      sub: 'Kéo kem & vỏ 3 màu • Kéo thắt nơ',
-      btnText: '🍬 Làm Macaron!',
-      btnCls: 'mint',
-    },
+    { id: 'boba',    icon: '🧋', name: 'Trà Sữa',  action: 'Vào pha →',  unlockDay: 1, cls: 'orb-boba' },
+    { id: 'cupcake', icon: '🧁', name: 'Cupcake',  action: 'Vào nướng →', unlockDay: 2, cls: 'orb-cupcake' },
+    { id: 'pancake', icon: '🥞', name: 'Pancake',  action: 'Vào chiên →', unlockDay: 3, cls: 'orb-pancake' },
+    { id: 'macaron', icon: '🍬', name: 'Macaron',  action: 'Vào gói →',   unlockDay: 4, cls: 'orb-macaron' },
   ];
 
   grid.innerHTML = stationDefs
     .map((s) => {
       const ok = unlocked.includes(s.id);
-      const statusText = !ok ? `Mở Ngày ${s.unlockDay}` : full ? 'Khay đầy' : 'Tự tay nấu';
-      const statusCls = !ok ? '' : full ? 'cooking' : 'ready';
+      const subText = !ok ? `🔒 Ngày ${s.unlockDay}` : full ? 'Khay đầy' : s.action;
       return `
-        <div class="station-card ${ok ? '' : 'locked'}">
-          <div class="station-top">
-            <span class="station-title">${s.title}</span>
-            <span class="station-status ${statusCls}">${statusText}</span>
-          </div>
-          <div class="station-sub">${s.sub}</div>
-          <div class="station-actions">
-            ${
-              ok
-                ? `<button class="cook-btn ${s.btnCls}" data-open-st="${s.id}" ${full ? 'disabled' : ''}>${s.btnText}</button>`
-                : `<button class="cook-btn" disabled>🔒 Mở ở Ngày ${s.unlockDay}</button>`
-            }
-          </div>
-        </div>
+        <button class="station-orb ${s.cls} ${ok ? '' : 'locked'}"
+                data-open-st="${s.id}"
+                ${!ok || full ? 'disabled' : ''}>
+          <span class="orb-icon">${s.icon}</span>
+          <span class="orb-text">
+            <span class="orb-name">${s.name}</span>
+            <span class="orb-action">${subText}</span>
+          </span>
+        </button>
       `;
     })
     .join('');

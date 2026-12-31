@@ -96,15 +96,16 @@
       <!-- Gentle tutorial banner for first-time players -->
       <div id="tip-banner" class="tip-banner hidden"></div>
 
-      <!-- Interactive Cooking Mini-Game Workbench -->
+      <!-- Immersive Cooking / Drink Station Stage (animates in with 3D camera zoom!) -->
       <div id="cooking-workbench" class="wb-overlay hidden">
         <div class="wb-card clay-panel">
+          <div class="wb-awning"></div>
           <div class="wb-header">
             <div class="wb-title-row">
-              <strong id="wb-title">🧋 Quầy Pha Trà Sữa</strong>
+              <strong id="wb-title">🧋 Gian Pha Trà Sữa</strong>
               <span id="wb-step-pill" class="wb-step-pill">Bước 1</span>
             </div>
-            <button class="hud-btn-sm" id="wb-close" title="Đóng bàn nấu">✕</button>
+            <button class="wb-back-btn" id="wb-close" title="Quay lại quầy phục vụ">⬅️ Ra Quầy</button>
           </div>
           <div class="wb-canvas-wrap">
             <canvas id="wb-canvas"></canvas>
@@ -118,7 +119,7 @@
       <section class="kitchen-dock">
         <!-- Serving Tray Bar (2 slots + quick hint) -->
         <div class="tray-bar">
-          <div class="tray-label">🍽️ Khay phục vụ:</div>
+          <div class="tray-label">🍽️ Khay:</div>
           <div class="tray-slots" id="tray-slots">
             <div class="tray-slot empty" data-slot="0">
               <span class="tray-slot-text">Trống</span>
@@ -127,11 +128,11 @@
               <span class="tray-slot-text">Trống</span>
             </div>
           </div>
-          <div class="tray-hint" id="tray-hint">Nấu món bên dưới rồi bấm vào khách để giao nhé!</div>
+          <div class="tray-hint" id="tray-hint">Chạm vào máy 3D trên quầy hoặc gian bếp bên dưới để vào pha chế!</div>
         </div>
 
-        <!-- 4 Cooking Stations -->
-        <div class="stations-grid" id="stations-grid"></div>
+        <!-- 4 Animated Station Portal Orbs (no more static tabs!) -->
+        <div class="station-orbs" id="stations-grid"></div>
       </section>
     </div>
 

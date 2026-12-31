@@ -760,12 +760,128 @@ h1, h2, h3, .brand-pill h1, .btn-primary-clay {
   color: var(--cocoa-soft);
 }
 
-.stations-grid {
-  max-width: 1120px;
+/* ---------- ANIMATED STATION PORTAL ORBS (REPLACES STATIC TABS) ---------- */
+.station-orbs {
+  max-width: 760px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
+}
+
+.station-orb {
+  position: relative;
+  cursor: pointer;
+  border: 2.5px solid #F5A3BF;
+  border-radius: 22px;
+  padding: 8px 10px;
+  background: linear-gradient(180deg, #FFFDFB 0%, #FFE8F1 100%);
+  box-shadow: 0 5px 0 #E99AB6, 0 8px 16px rgba(229, 92, 138, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.14s ease;
+  color: var(--cocoa);
+  font-family: inherit;
+}
+
+.station-orb:hover:not(:disabled) {
+  transform: translateY(-4px) scale(1.03);
+  box-shadow: 0 8px 0 #E99AB6, 0 12px 22px rgba(229, 92, 138, 0.25);
+}
+
+.station-orb:active:not(:disabled) {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: 0 2px 0 #E99AB6;
+}
+
+.station-orb.orb-boba {
+  background: linear-gradient(180deg, #FFF8FB 0%, #FFD6E7 100%);
+  border-color: #FF8FB1;
+}
+
+.station-orb.orb-cupcake {
+  background: linear-gradient(180deg, #FFF9FB 0%, #FFE0EE 100%);
+  border-color: #F49BB8;
+}
+
+.station-orb.orb-pancake {
+  background: linear-gradient(180deg, #FFFDF2 0%, #FFEBB3 100%);
+  border-color: #F0C45D;
+  box-shadow: 0 5px 0 #DCAD45, 0 8px 16px rgba(224, 168, 50, 0.18);
+}
+
+.station-orb.orb-macaron {
+  background: linear-gradient(180deg, #F4FDFB 0%, #C8F4E7 100%);
+  border-color: #7FD4BE;
+  box-shadow: 0 5px 0 #66BFA8, 0 8px 16px rgba(102, 191, 168, 0.18);
+}
+
+.station-orb.locked,
+.station-orb:disabled {
+  opacity: 0.52;
+  cursor: not-allowed;
+  transform: none;
+  filter: grayscale(0.2);
+}
+
+.orb-icon {
+  font-size: 26px;
+  line-height: 1;
+  display: inline-block;
+  animation: orbFloat 2.4s ease-in-out infinite;
+}
+
+.station-orb:nth-child(2) .orb-icon { animation-delay: 0.4s; }
+.station-orb:nth-child(3) .orb-icon { animation-delay: 0.8s; }
+.station-orb:nth-child(4) .orb-icon { animation-delay: 1.2s; }
+
+.orb-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.orb-name {
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.orb-action {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #B34D72;
+  white-space: nowrap;
+}
+
+.station-orb.orb-pancake .orb-action { color: #8A5400; }
+.station-orb.orb-macaron .orb-action { color: #1F7A59; }
+
+@keyframes orbFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(-4deg); }
+}
+
+/* Hide customer bubbles smoothly while zoomed inside a cooking station */
+#customer-bubbles.station-dim {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.kitchen-dock.in-station {
+  transform: translateY(115%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.26s ease, opacity 0.22s ease;
+}
+
+.kitchen-dock {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
 }
 
 .station-card {
@@ -923,20 +1039,72 @@ h1, h2, h3, .brand-pill h1, .btn-primary-clay {
   line-height: 1.25;
 }
 
-/* ---------- INTERACTIVE COOKING WORKBENCH ---------- */
+/* ---------- IMMERSIVE STATION STAGE (ZOOM-IN ANIMATION) ---------- */
 .wb-overlay {
   position: absolute;
   left: 50%;
-  bottom: 174px;
+  bottom: 24px;
   transform: translateX(-50%);
-  width: min(490px, calc(100% - 20px));
+  width: min(510px, calc(100% - 20px));
   pointer-events: auto;
   z-index: 30;
-  animation: wbPopIn 0.2s ease;
+  animation: stageZoomIn 0.34s cubic-bezier(0.22, 1.25, 0.36, 1);
 }
 
 .wb-card {
-  padding: 12px 14px 12px;
+  position: relative;
+  overflow: hidden;
+  padding: 18px 14px 14px;
+}
+
+.wb-awning {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 11px;
+  background: repeating-linear-gradient(
+    90deg,
+    #FF9EBB 0px,
+    #FF9EBB 24px,
+    #FFF8F4 24px,
+    #FFF8F4 48px
+  );
+  border-bottom: 2px solid #F5A3BF;
+}
+
+.wb-back-btn {
+  cursor: pointer;
+  border: 2px solid #F5A3BF;
+  border-radius: 999px;
+  background: #FFF2F7;
+  color: #B34D72;
+  font-size: 12px;
+  font-weight: 900;
+  padding: 5px 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 2px 0 #ECA1BC;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+
+.wb-back-btn:hover {
+  background: #FFE0EC;
+}
+
+.wb-back-btn:active {
+  transform: translateY(2px);
+}
+
+@keyframes stageZoomIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 48px) scale(0.76);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
 }
 
 .wb-header {
@@ -1423,43 +1591,39 @@ h1, h2, h3, .brand-pill h1, .btn-primary-clay {
     border-radius: 11px;
   }
 
-  .stations-grid {
+  .station-orbs {
     gap: 6px;
   }
 
-  .station-card {
-    padding: 7px 8px;
-    gap: 5px;
-    border-radius: 15px;
-    box-shadow: 0 3px 0 #EDA6BF;
+  .station-orb {
+    flex-direction: column;
+    padding: 7px 4px;
+    gap: 2px;
+    border-radius: 16px;
+    box-shadow: 0 4px 0 #E99AB6;
   }
 
-  .station-title { font-size: 12px; }
-  .station-status { font-size: 9.5px; padding: 1px 6px; }
-  .station-sub { display: none; }
+  .orb-icon { font-size: 22px; }
+  .orb-text { align-items: center; }
+  .orb-name { font-size: 10.5px; }
+  .orb-action { font-size: 9px; }
 
-  .cook-btn {
-    padding: 8px 6px;
-    font-size: 11.5px;
-    min-height: 38px;
-    border-radius: 11px;
-  }
-
-  /* Cooking Workbench centered cleanly on mobile */
+  /* Immersive Station Stage cleanly framed at bottom half on mobile (leaving zoomed 3D chef & machine visible on top!) */
   .wb-overlay {
-    width: calc(100% - 16px);
-    bottom: auto;
-    top: 50%;
-    transform: translate(-50%, -44%);
+    width: calc(100% - 14px);
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    top: auto;
+    transform: translateX(-50%);
   }
 
   .wb-card {
-    padding: 10px 11px 11px;
+    padding: 16px 11px 11px;
     border-radius: 22px;
   }
 
   .wb-title-row { font-size: 13.5px; }
-  .wb-canvas-wrap { height: 196px; border-radius: 15px; }
+  .wb-back-btn { font-size: 11px; padding: 4px 9px; }
+  .wb-canvas-wrap { height: 205px; border-radius: 15px; }
   .wb-instruction { font-size: 11.5px; margin-bottom: 7px; }
   .wb-controls .cook-btn { min-height: 42px; font-size: 12.5px; }
 
