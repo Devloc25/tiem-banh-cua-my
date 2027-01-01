@@ -441,157 +441,207 @@ function createHairStrand(points, rStart, rEnd, mat) {
   return mesh;
 }
 
-// Helper: smooth sculpted curved doll arm with dainty round mitten hand & tiny thumb!
-function createCuteArm(side, armMat, sleeveMat, laceMat, hasPuffSleeve, isAnimal, pawPadMat) {
-  const pivot = new THREE.Group();
-  // Natural relaxed downward-forward doll curve (no stiff T-pose sticks!)
-  const curve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(side * 0.085, -0.11, 0.045),
-    new THREE.Vector3(side * 0.115, -0.22, 0.135),
-  ]);
-  const segs = 14;
-  const radSegs = 12;
-  const tubeGeo = new THREE.TubeGeometry(curve, segs, 1, radSegs, false);
-  const pos = tubeGeo.attributes.position;
-  for (let i = 0; i <= segs; i++) {
-    const t = i / segs;
-    const c = curve.getPointAt(t);
-    const rad = isAnimal
-      ? 0.078 * (1 - t * 0.18)
-      : 0.068 * (1 - t * 0.22);
-    for (let j = 0; j <= radSegs; j++) {
-      const idx = i * (radSegs + 1) + j;
-      pos.setXYZ(
-        idx,
-        c.x + (pos.getX(idx) - c.x) * rad,
-        c.y + (pos.getY(idx) - c.y) * rad,
-        c.z + (pos.getZ(idx) - c.z) * rad
-      );
-    }
-  }
-  tubeGeo.computeVertexNormals();
-  const armMesh = new THREE.Mesh(tubeGeo, armMat);
-  armMesh.castShadow = true;
-  pivot.add(armMesh);
-
-  // Cute puff sleeve with delicate white cuff ruffle for doll/chef outfits!
-  if (hasPuffSleeve) {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), sleeveMat);
-    puff.scale.set(1.0, 1.08, 1.0);
-    puff.position.set(side * 0.035, -0.03, 0.015);
-    puff.castShadow = true;
-    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.022, 8, 16), laceMat);
-    cuff.position.set(side * 0.075, -0.1, 0.042);
-    cuff.rotation.x = Math.PI / 2 + 0.35;
-    cuff.rotation.y = side * 0.35;
-    pivot.add(puff, cuff);
-  }
-
-  // Adorable round little hand / plush paw at the wrist tip!
-  const handPos = curve.getPointAt(1);
-  const hand = new THREE.Mesh(
-    new THREE.SphereGeometry(isAnimal ? 0.076 : 0.066, 16, 14),
-    armMat
-  );
-  hand.scale.set(0.95, 0.92, 1.08);
-  hand.position.copy(handPos);
-  hand.castShadow = true;
-  pivot.add(hand);
-
-  if (!isAnimal) {
-    // Tiny cute inner mitten thumb!
-    const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 10), armMat);
-    thumb.position.set(handPos.x - side * 0.045, handPos.y + 0.015, handPos.z + 0.032);
-    pivot.add(thumb);
-  } else if (pawPadMat) {
-    // Tiny soft pink inner paw bean!
-    const bean = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 10), pawPadMat);
-    bean.scale.set(1, 0.9, 0.45);
-    bean.position.set(handPos.x - side * 0.02, handPos.y - 0.01, handPos.z + 0.056);
-    pivot.add(bean);
-  }
-
-  return { pivot, handPos };
+// Helper: smooth sculpted chibi upper-body torso (graceful neck -> shoulders -> soft waist!)
+function createChibiTorsoGeometry() {
+  // Lathe profile: (radius, y) from hip (y=0) up to collar base (y=0.58)
+  const pts = [
+    new THREE.Vector2(0.01, 0.0),
+    new THREE.Vector2(0.24, 0.03),
+    new THREE.Vector2(0.25, 0.14), // soft hip
+    new THREE.Vector2(0.20, 0.27), // cute slim waist
+    new THREE.Vector2(0.225, 0.42), // chest
+    new THREE.Vector2(0.235, 0.51), // shoulders
+    new THREE.Vector2(0.14, 0.57), // shoulder slope into neck
+    new THREE.Vector2(0.095, 0.59),
+  ];
+  const geo = new THREE.LatheGeometry(pts, 32);
+  geo.scale(1.04, 1.0, 0.86); // gentle front-back torso depth
+  geo.computeVertexNormals();
+  return geo;
 }
 
-// Helper: proportional cute doll leg (thigh + calf + ruffled white sock + Mary-Jane shoe with bow!)
-// or plush chubby animal leg + rounded foot!
+// Helper: smooth sculpted tapered chibi leg with natural thigh -> knee -> calf -> ankle contour!
+function createSculptedLimbSegment(rTop, rMid, rBot, length, segs = 20) {
+  const pts = [];
+  const steps = 10;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps; // 0 = top, 1 = bottom
+    const y = -t * length;
+    // Quadratic Bezier interpolation through (rTop -> rMid -> rBot)
+    const omt = 1 - t;
+    const r = omt * omt * rTop + 2 * omt * t * rMid + t * t * rBot;
+    pts.push(new THREE.Vector2(Math.max(0.005, r), y));
+  }
+  const geo = new THREE.LatheGeometry(pts, segs);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Helper: tall proportional articulated arm (shoulder -> puff sleeve -> upper arm -> elbow joint -> forearm -> dainty hand!)
+function createCuteArm(side, armMat, sleeveMat, laceMat, hasPuffSleeve, isAnimal, pawPadMat) {
+  const shoulderPivot = new THREE.Group();
+
+  // Cute puff sleeve with delicate white lace cuff around upper arm
+  if (hasPuffSleeve) {
+    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.118, 18, 14), sleeveMat);
+    puff.scale.set(0.98, 1.15, 0.98);
+    puff.position.set(side * 0.015, -0.06, 0);
+    puff.castShadow = true;
+
+    const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.02, 8, 16), laceMat);
+    cuff.rotation.x = Math.PI / 2;
+    cuff.position.set(side * 0.015, -0.165, 0);
+    shoulderPivot.add(puff, cuff);
+  } else {
+    // Smooth rounded shoulder cap for animal/customer
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.08, 14, 12), armMat);
+    cap.position.set(0, -0.01, 0);
+    shoulderPivot.add(cap);
+  }
+
+  // Upper arm (drapes naturally DOWNWARD along the torso — NOT sticking sideways!)
+  const upperLen = 0.27;
+  const upperMesh = new THREE.Mesh(
+    createSculptedLimbSegment(isAnimal ? 0.072 : 0.062, isAnimal ? 0.066 : 0.056, isAnimal ? 0.06 : 0.052, upperLen),
+    armMat
+  );
+  upperMesh.castShadow = true;
+  shoulderPivot.add(upperMesh);
+
+  // Smooth Elbow Joint Pivot (seamless rounded blend)
+  const elbowPivot = new THREE.Group();
+  elbowPivot.position.set(0, -upperLen, 0);
+  const elbowBall = new THREE.Mesh(new THREE.SphereGeometry(isAnimal ? 0.059 : 0.051, 16, 14), armMat);
+  elbowPivot.add(elbowBall);
+
+  // Forearm tapering gently to slim wrist
+  const foreLen = 0.25;
+  const foreMesh = new THREE.Mesh(
+    createSculptedLimbSegment(isAnimal ? 0.06 : 0.052, isAnimal ? 0.058 : 0.05, isAnimal ? 0.05 : 0.044, foreLen),
+    armMat
+  );
+  foreMesh.castShadow = true;
+  elbowPivot.add(foreMesh);
+
+  // Dainty articulated doll hand (palm + cute cupped fingers + distinct tiny thumb!) or plush paw
+  const handGroup = new THREE.Group();
+  handGroup.position.set(0, -foreLen - 0.035, 0);
+
+  const palm = new THREE.Mesh(
+    new THREE.SphereGeometry(isAnimal ? 0.068 : 0.058, 16, 14),
+    armMat
+  );
+  palm.scale.set(0.86, 1.05, 1.02);
+  palm.castShadow = true;
+  handGroup.add(palm);
+
+  if (!isAnimal) {
+    // Soft tapered mitten-finger tip + distinct thumb for graceful doll silhouette!
+    const fingers = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 12), armMat);
+    fingers.scale.set(0.85, 1.15, 0.78);
+    fingers.position.set(0, -0.042, 0.015);
+    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.032, 6, 8), armMat);
+    thumb.position.set(-side * 0.042, -0.005, 0.036);
+    thumb.rotation.z = side * 0.55;
+    thumb.rotation.x = 0.35;
+    handGroup.add(fingers, thumb);
+  } else if (pawPadMat) {
+    const bean = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), pawPadMat);
+    bean.scale.set(1.0, 0.9, 0.42);
+    bean.position.set(-side * 0.012, -0.01, 0.052);
+    handGroup.add(bean);
+  }
+
+  elbowPivot.add(handGroup);
+  shoulderPivot.add(elbowPivot);
+
+  // Natural relaxed resting pose: arm hangs softly down (~10 deg out), elbow bent gently forward!
+  const restShoulderZ = side * 0.16;
+  const restShoulderX = -0.08;
+  const restElbowX = -0.42;
+  shoulderPivot.rotation.set(restShoulderX, 0, restShoulderZ);
+  elbowPivot.rotation.set(restElbowX, 0, 0);
+
+  return {
+    pivot: shoulderPivot,
+    elbowPivot,
+    handGroup,
+    restShoulderZ,
+    restShoulderX,
+    restElbowX,
+  };
+}
+
+// Helper: tall proportional seamless Animal Crossing / Nendoroid Doll leg (single continuous sculpted curve!)
+// Total height from hip (y=0) to ground = 0.86 units!
 function createCuteLeg(side, type, legMat, shoeMat, sockMat, bowMat, isChef) {
   const pivot = new THREE.Group();
   const isDoll = type === 'chibi';
 
-  if (isDoll) {
-    // Smooth slender-cute Nendoroid doll leg
-    const upperLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.064, 0.16, 16), legMat);
-    upperLeg.position.set(0, -0.08, 0);
-    upperLeg.castShadow = true;
+  if (isDoll || isChef) {
+    // Single seamless sculpted upper leg + knee + upper shin (zero ball-joint seam!)
+    const upperFull = new THREE.Mesh(
+      createSculptedLimbSegment(isDoll ? 0.092 : 0.098, isDoll ? 0.072 : 0.078, isDoll ? 0.064 : 0.068, 0.51),
+      legMat
+    );
+    upperFull.castShadow = true;
 
-    // White knee/ankle sock with cute dainty top frill ring
-    const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.06, 0.16, 16), sockMat);
-    sock.position.set(0, -0.22, 0);
+    // Sculpted calf in crisp white ankle/mid-calf sock with ruffled lace cuff! (-0.50 -> -0.76)
+    const sock = new THREE.Mesh(
+      createSculptedLimbSegment(isDoll ? 0.066 : 0.07, isDoll ? 0.064 : 0.068, isDoll ? 0.052 : 0.058, 0.27),
+      sockMat
+    );
+    sock.position.set(0, -0.50, 0);
     sock.castShadow = true;
-    const sockFrill = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.019, 8, 18), sockMat);
-    sockFrill.rotation.x = Math.PI / 2;
-    sockFrill.position.set(0, -0.145, 0);
 
-    // Glossy Mary-Jane doll shoe + strap + tiny bow!
-    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.088, 18, 14), shoeMat);
-    shoe.scale.set(0.95, 0.72, 1.38);
-    shoe.position.set(0, -0.345, 0.038);
+    const sockFrill = new THREE.Mesh(new THREE.TorusGeometry(isDoll ? 0.068 : 0.072, 0.018, 8, 18), sockMat);
+    sockFrill.rotation.x = Math.PI / 2;
+    sockFrill.position.set(0, -0.505, 0);
+
+    // Glossy Mary-Jane doll shoe (-0.76 -> -0.86) with cream sole, ankle strap & dainty bow!
+    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.088, 20, 14), shoeMat);
+    shoe.scale.set(0.92, 0.68, 1.46);
+    shoe.position.set(0, -0.795, 0.048);
     shoe.castShadow = true;
 
-    const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.082, 0.022, 16), sockMat);
-    sole.scale.set(0.96, 1, 1.32);
-    sole.position.set(0, -0.398, 0.036);
+    const sole = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.082, 0.022, 18), sockMat);
+    sole.scale.set(0.92, 1, 1.4);
+    sole.position.set(0, -0.85, 0.046);
 
-    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.014, 8, 16), shoeMat);
-    strap.rotation.x = Math.PI / 2 - 0.18;
-    strap.position.set(0, -0.305, 0.02);
+    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.013, 8, 16), shoeMat);
+    strap.rotation.x = Math.PI / 2 - 0.22;
+    strap.position.set(0, -0.755, 0.022);
 
-    const miniBow = createRibbonBow(0xfff7fa, 0xffd6e7, 0.32);
-    miniBow.position.set(0, -0.295, 0.105);
+    const miniBow = createRibbonBow(0xfff7fa, 0xffd6e7, 0.3);
+    miniBow.position.set(0, -0.742, 0.115);
 
-    pivot.add(upperLeg, sock, sockFrill, shoe, sole, strap, miniBow);
+    pivot.add(upperFull, sock, sockFrill, shoe, sole, strap, miniBow);
   } else {
-    // Plush rounded animal leg seamlessly tapering into a cute plump foot!
-    const legCol = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.074, 0.24, 16), legMat);
-    legCol.position.set(0, -0.12, 0);
-    legCol.castShadow = true;
+    // Single seamless plush sculpted animal leg from hip down to ankle (zero knee seam!)
+    const fullLeg = new THREE.Mesh(
+      createSculptedLimbSegment(0.096, 0.075, 0.062, 0.77),
+      legMat
+    );
+    fullLeg.castShadow = true;
 
-    const ankle = new THREE.Mesh(new THREE.SphereGeometry(0.076, 14, 12), legMat);
-    ankle.position.set(0, -0.24, 0);
-
-    // Cute dainty pastel shoe for chef animals or plush paw foot for customers
-    const footMatToUse = isChef ? shoeMat : legMat;
-    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.092, 18, 14), footMatToUse);
-    foot.scale.set(0.96, 0.72, 1.28);
-    foot.position.set(0, -0.34, 0.035);
+    const foot = new THREE.Mesh(new THREE.SphereGeometry(0.09, 18, 14), legMat);
+    foot.scale.set(0.95, 0.68, 1.32);
+    foot.position.set(0, -0.795, 0.038);
     foot.castShadow = true;
 
-    pivot.add(legCol, ankle, foot);
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 10), bowMat);
+    pad.scale.set(1.08, 0.68, 0.38);
+    pad.position.set(0, -0.8, 0.145);
 
-    if (isChef) {
-      // Cute pastel sock trim above chef animal's shoe!
-      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.018, 8, 16), sockMat);
-      trim.rotation.x = Math.PI / 2;
-      trim.position.set(0, -0.275, 0.01);
-      pivot.add(trim);
-    } else {
-      // Soft pink toe bean pad
-      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), bowMat);
-      pad.scale.set(1.1, 0.7, 0.4);
-      pad.position.set(0, -0.345, 0.135);
-      pivot.add(pad);
-    }
+    pivot.add(fullLeg, foot, pad);
   }
 
-  // Slight adorable natural stance toe angle
-  pivot.rotation.y = side * -0.08;
+  // Natural gentle stance toe angle
+  pivot.rotation.y = side * -0.06;
   return pivot;
 }
 
-// ---------- CREATE ULTRA-ADORABLE 3D CHARACTER ----------
+// ---------- CREATE TALL CHIBI (2.6-HEAD ANIMAL CROSSING / NENDOROID DOLL) 3D CHARACTER ----------
 export function createCharacter3D(type, options = {}) {
   const { isChef = false, isVip = false } = options;
   const root = new THREE.Group();
@@ -599,8 +649,8 @@ export function createCharacter3D(type, options = {}) {
   root.add(bodyPivot);
 
   const palettes = {
-    chibi:    { body: 0xfff6fa, head: 0xfff0e6, foot: 0xff7da6, apron: 0xff9bbf, iris: '#8C3F5E', lashes: true,  mouth: 'smile', brow: 'curve' },
-    cat:      { body: 0xfffefa, head: 0xfffefa, foot: 0xff9bbf, apron: 0xffa6c6, iris: '#6D4135', lashes: true,  mouth: 'cat',   brow: 'dot'   },
+    chibi:    { body: 0xfff6fa, head: 0xfff0e6, foot: 0xff78a4, apron: 0xff9bbf, iris: '#8C3F5E', lashes: true,  mouth: 'smile', brow: 'curve' },
+    cat:      { body: 0xfffefa, head: 0xfffefa, foot: 0xff8eb5, apron: 0xffa6c6, iris: '#6D4135', lashes: true,  mouth: 'cat',   brow: 'dot'   },
     dog:      { body: 0xfff0d4, head: 0xfff0d4, foot: 0xe2a86e, apron: 0xb4efe2, iris: '#6A4030', lashes: false, mouth: 'puppy', brow: 'dot'   },
     panda:    { body: 0xfffefa, head: 0xfffefa, foot: 0x89685e, apron: 0xffa6c6, iris: '#5A3830', lashes: false, mouth: 'cat',   brow: 'dot'   },
     bunny:    { body: 0xffe0ec, head: 0xffe0ec, foot: 0xffb3cc, apron: 0xffe8a3, iris: '#8D4662', lashes: true,  mouth: 'cat',   brow: 'dot'   },
@@ -611,7 +661,7 @@ export function createCharacter3D(type, options = {}) {
 
   const bodyMat = velvetMat(pal.body, 0.5);
   const headMat = velvetMat(pal.head, 0.46);
-  const footMat = glossyMat(pal.foot, 0.3);
+  const footMat = glossyMat(pal.foot, 0.28);
   const apronMat = velvetMat(pal.apron, 0.44);
   const pinkMat = velvetMat(0xffa6c6, 0.44);
   const berryMat = glossyMat(0xff5488, 0.22);
@@ -620,7 +670,7 @@ export function createCharacter3D(type, options = {}) {
   const creamMat = velvetMat(0xfff9f4, 0.45);
   const goldMat = glossyMat(0xffd76b, 0.2, 0.28);
 
-  // Soft contact shadow disc right under shoes
+  // Soft contact shadow disc on ground right under shoes
   const shadowDisc = new THREE.Mesh(
     new THREE.CircleGeometry(0.42, 24),
     new THREE.MeshBasicMaterial({ color: 0xd98aa6, transparent: true, opacity: 0.2, depthWrite: false })
@@ -629,172 +679,191 @@ export function createCharacter3D(type, options = {}) {
   shadowDisc.position.y = 0.01;
   root.add(shadowDisc);
 
-  // ---------- PROPORTIONAL DOLL / PLUSH LEGS (CLEARLY VISIBLE BELOW RUFFLED DRESS!) ----------
+  // ---------- 1. LONG SCULPTED CHIBI LEGS (hip at y = 0.86 -> shoes cleanly at y = 0.00!) ----------
   const legSkinMat = type === 'chibi' ? headMat : type === 'panda' ? velvetMat(0x89685e, 0.48) : bodyMat;
   const leftLegPivot = createCuteLeg(-1, type, legSkinMat, footMat, whiteMat, pinkMat, isChef);
-  leftLegPivot.position.set(-0.135, 0.41, 0.01);
+  leftLegPivot.position.set(-0.125, 0.86, 0.01);
   const rightLegPivot = createCuteLeg(1, type, legSkinMat, footMat, whiteMat, pinkMat, isChef);
-  rightLegPivot.position.set(0.135, 0.41, 0.01);
+  rightLegPivot.position.set(0.125, 0.86, 0.01);
   bodyPivot.add(leftLegPivot, rightLegPivot);
 
-  // Compact pear-shaped cute doll torso (elevated so dainty legs & shoes shine cleanly!)
-  const torsoGeo = new THREE.SphereGeometry(0.34, 28, 22);
-  const tPos = torsoGeo.attributes.position;
-  for (let i = 0; i < tPos.count; i++) {
-    const x = tPos.getX(i), y = tPos.getY(i), z = tPos.getZ(i);
-    const yn = y / 0.34;
-    const w = 0.92 + Math.max(0, -yn) * 0.2 - Math.max(0, yn) * 0.18;
-    tPos.setXYZ(i, x * w, y * 1.04, z * w * 0.92);
-  }
-  torsoGeo.computeVertexNormals();
-  const torso = new THREE.Mesh(torsoGeo, isChef && type === 'chibi' ? creamMat : bodyMat);
-  torso.position.set(0, 0.62, 0);
+  // ---------- 2. SCULPTED CHIBI TORSO + GRACEFUL NECK (y = 0.88 -> 1.56) ----------
+  const torso = new THREE.Mesh(
+    createChibiTorsoGeometry(),
+    isChef ? creamMat : (isVip ? velvetMat(0xff75a0, 0.44) : bodyMat)
+  );
+  torso.position.set(0, 0.88, 0);
   torso.castShadow = true;
   torso.receiveShadow = true;
   bodyPivot.add(torso);
 
+  // Slender neck connecting torso smoothly to head!
+  const neck = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.095, 0.115, 0.18, 18),
+    type === 'chibi' ? headMat : bodyMat
+  );
+  neck.position.set(0, 1.51, 0);
+  bodyPivot.add(neck);
+
   if (isChef) {
-    // Smooth wavy ruffled pastel chef dress + crisp white petticoat peek!
-    const petticoat = new THREE.Mesh(createRuffledSkirtGeometry(0.26, 0.46, 0.32), whiteMat);
-    petticoat.position.set(0, 0.465, 0.01);
+    // High-waisted ruffled A-line chef skirt (y = 0.72 -> 1.15, leaving legs y = 0..0.72 generously visible!)
+    const petticoat = new THREE.Mesh(createRuffledSkirtGeometry(0.21, 0.45, 0.4), whiteMat);
+    petticoat.position.set(0, 0.9, 0.01);
     bodyPivot.add(petticoat);
 
-    const skirt = new THREE.Mesh(createRuffledSkirtGeometry(0.25, 0.435, 0.31), apronMat);
-    skirt.position.set(0, 0.51, 0.01);
+    const skirt = new THREE.Mesh(createRuffledSkirtGeometry(0.205, 0.425, 0.38), apronMat);
+    skirt.position.set(0, 0.95, 0.01);
     skirt.castShadow = true;
     bodyPivot.add(skirt);
 
-    // Apron front bib
-    const bib = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.23, 0.09), apronMat);
-    bib.position.set(0, 0.74, 0.25);
+    // Waist sash ribbon band
+    const sash = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.028, 10, 24), velvetMat(0xff7aa6, 0.4));
+    sash.rotation.x = Math.PI / 2;
+    sash.scale.set(1.04, 0.88, 1);
+    sash.position.set(0, 1.14, 0.01);
+    bodyPivot.add(sash);
+
+    // Apron front bib neatly hugging chest
+    const bib = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.08), apronMat);
+    bib.position.set(0, 1.27, 0.19);
     bodyPivot.add(bib);
 
-    // Crisp Peter Pan white collar (2 soft rounded petals)
-    [-0.125, 0.125].forEach((cx) => {
-      const col = new THREE.Mesh(new THREE.SphereGeometry(0.112, 16, 12), whiteMat);
-      col.scale.set(1.22, 0.38, 0.95);
-      col.position.set(cx, 0.915, 0.19);
+    // Apron shoulder straps
+    [-0.105, 0.105].forEach((sx) => {
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 8, 16, Math.PI), apronMat);
+      strap.rotation.y = Math.PI / 2;
+      strap.position.set(sx, 1.37, 0.01);
+      bodyPivot.add(strap);
+    });
+
+    // Crisp Peter Pan white collar
+    [-0.115, 0.115].forEach((cx) => {
+      const col = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), whiteMat);
+      col.scale.set(1.2, 0.34, 0.95);
+      col.position.set(cx, 1.44, 0.14);
       col.rotation.z = cx < 0 ? 0.2 : -0.2;
       bodyPivot.add(col);
     });
 
     // Dainty satin ribbon bow at neckline
-    const frontBow = createRibbonBow(type === 'dog' ? 0xff85ad : 0xff6496, 0xffdce9, 0.68);
-    frontBow.position.set(0, 0.855, 0.325);
+    const frontBow = createRibbonBow(type === 'dog' ? 0xff85ad : 0xff6496, 0xffdce9, 0.62);
+    frontBow.position.set(0, 1.38, 0.25);
     bodyPivot.add(frontBow);
 
-    // Glossy little strawberry badge on apron skirt
-    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), berryMat);
+    // Cute strawberry pocket emblem on apron skirt
+    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.056, 14, 12), berryMat);
     berry.scale.set(0.95, 1.12, 0.62);
-    berry.position.set(0, 0.57, 0.38);
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), velvetMat(0x78dcb4, 0.42));
+    berry.position.set(0, 0.98, 0.33);
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.034, 10, 8), velvetMat(0x78dcb4, 0.42));
     leaf.scale.set(1.3, 0.44, 0.6);
-    leaf.position.set(0, 0.625, 0.38);
+    leaf.position.set(0, 1.035, 0.33);
     bodyPivot.add(berry, leaf);
 
-    // Big adorable satin ribbon bow on back
-    const backBow = createRibbonBow(0xff7aa6, 0xffd6e7, 1.08);
-    backBow.position.set(0, 0.62, -0.33);
+    // Big adorable satin ribbon bow on back waist
+    const backBow = createRibbonBow(0xff7aa6, 0xffd6e7, 1.05);
+    backBow.position.set(0, 1.13, -0.22);
     backBow.rotation.y = Math.PI;
     bodyPivot.add(backBow);
   } else {
-    // Customer pastel collar + shiny golden bell (or VIP royal ruffled dress!)
+    // Customer pastel shirt/dress + golden bell collar!
     const collar = new THREE.Mesh(
-      new THREE.TorusGeometry(0.245, 0.045, 12, 24),
+      new THREE.TorusGeometry(0.17, 0.036, 12, 24),
       isVip ? berryMat : pinkMat
     );
     collar.rotation.x = Math.PI / 2;
-    collar.position.set(0, 0.91, 0);
+    collar.position.set(0, 1.44, 0);
     bodyPivot.add(collar);
 
-    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 14), goldMat);
-    bell.position.set(0, 0.87, 0.275);
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 14), goldMat);
+    bell.position.set(0, 1.4, 0.195);
     bodyPivot.add(bell);
 
-    if (isVip) {
-      const cape = new THREE.Mesh(
-        createRuffledSkirtGeometry(0.25, 0.44, 0.44),
-        velvetMat(0xff6b9d, 0.42)
-      );
-      cape.position.set(0, 0.59, -0.01);
-      bodyPivot.add(cape);
-    }
+    // Cute pastel tunic/dress for every animal customer (Animal Crossing villager vibe!)
+    const outfitColor = isVip ? 0xff6b9d : pal.apron;
+    const tunic = new THREE.Mesh(
+      createRuffledSkirtGeometry(0.21, 0.38, 0.46),
+      velvetMat(outfitColor, 0.46)
+    );
+    tunic.position.set(0, 1.04, 0);
+    tunic.castShadow = true;
+    bodyPivot.add(tunic);
   }
 
-  // ---------- SOFT CURVED DOLL / PLUSH ARMS WITH DAINTY HANDS ----------
+  // ---------- 3. ARTICULATED PROPORTIONAL ARMS (SHOULDER -> ELBOW -> HAND!) ----------
   const isAnimal = type !== 'chibi';
   const armMat = type === 'panda' ? velvetMat(0x89685e, 0.48) : type === 'chibi' ? headMat : bodyMat;
-  const sleeveMat = type === 'dog' ? velvetMat(0xb4efe2, 0.44) : pinkMat;
-  const hasSleeve = isChef;
+  const sleeveMat = isChef
+    ? (type === 'dog' ? velvetMat(0xb4efe2, 0.44) : pinkMat)
+    : velvetMat(isVip ? 0xff6b9d : pal.apron, 0.46);
+  const hasSleeve = true; // Cute puff sleeves on both chefs & dressed animal customers (no bare shoulder seam!)
 
   const leftArmBuilt = createCuteArm(-1, armMat, sleeveMat, whiteMat, hasSleeve, isAnimal, pinkMat);
   const leftArmPivot = leftArmBuilt.pivot;
-  leftArmPivot.position.set(-0.295, 0.825, 0.04);
+  leftArmPivot.position.set(-0.245, 1.4, 0.01);
   bodyPivot.add(leftArmPivot);
 
   const rightArmBuilt = createCuteArm(1, armMat, sleeveMat, whiteMat, hasSleeve, isAnimal, pinkMat);
   const rightArmPivot = rightArmBuilt.pivot;
-  rightArmPivot.position.set(0.295, 0.825, 0.04);
+  rightArmPivot.position.set(0.245, 1.4, 0.01);
 
   // Cute pastel whisk nestled neatly inside chef's right hand!
   if (isChef) {
-    const hp = rightArmBuilt.handPos;
     const whiskHolder = new THREE.Group();
-    whiskHolder.position.set(hp.x, hp.y, hp.z);
-    whiskHolder.rotation.x = 0.35;
-    whiskHolder.rotation.z = -0.18;
-    const handle = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.14, 8, 10), goldMat);
-    handle.position.set(0, 0.06, 0.02);
+    whiskHolder.rotation.x = 0.95;
+    whiskHolder.rotation.z = -0.15;
+    const handle = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.13, 8, 10), goldMat);
+    handle.position.set(0, 0.05, 0.02);
     const wireMat = glossyMat(0xffffff, 0.2, 0.2);
     const whiskTip = new THREE.Group();
-    whiskTip.position.set(0, 0.19, 0.02);
+    whiskTip.position.set(0, 0.17, 0.02);
     for (let i = 0; i < 3; i++) {
-      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 8, 16), wireMat);
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.011, 8, 16), wireMat);
       loop.scale.set(0.75, 1.25, 1);
       loop.rotation.y = (i / 3) * Math.PI;
       whiskTip.add(loop);
     }
     whiskHolder.add(handle, whiskTip);
-    rightArmPivot.add(whiskHolder);
+    rightArmBuilt.handGroup.add(whiskHolder);
   }
   bodyPivot.add(rightArmPivot);
 
-  // Cute Tails for animals
+  // Cute Tails for animals (positioned at hip height y = 0.95)
   let tailPivot = null;
   if (type === 'cat' || type === 'vip_cat') {
     tailPivot = new THREE.Group();
-    tailPivot.position.set(0, 0.48, -0.32);
+    tailPivot.position.set(0, 0.96, -0.22);
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0, 0),
       new THREE.Vector3(0, 0.06, -0.18),
-      new THREE.Vector3(0, 0.22, -0.28),
-      new THREE.Vector3(0, 0.36, -0.22),
+      new THREE.Vector3(0, 0.24, -0.28),
+      new THREE.Vector3(0, 0.38, -0.22),
     ]);
-    const tail = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.058, 10, false), bodyMat);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.066, 12, 12), pinkMat);
-    tip.position.set(0, 0.36, -0.22);
+    const tail = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.054, 10, false), bodyMat);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 12), pinkMat);
+    tip.position.set(0, 0.38, -0.22);
     tailPivot.add(tail, tip);
     bodyPivot.add(tailPivot);
   } else if (type === 'dog') {
     tailPivot = new THREE.Group();
-    tailPivot.position.set(0, 0.49, -0.31);
-    const t = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.14, 10, 12), velvetMat(0xe5ad72, 0.48));
+    tailPivot.position.set(0, 0.96, -0.22);
+    const t = new THREE.Mesh(new THREE.CapsuleGeometry(0.064, 0.14, 10, 12), velvetMat(0xe5ad72, 0.48));
     t.rotation.x = -0.8;
     t.position.set(0, 0.08, -0.1);
     tailPivot.add(t);
     bodyPivot.add(tailPivot);
   } else if (type === 'panda' || type === 'bunny') {
     const pom = new THREE.Mesh(
-      new THREE.SphereGeometry(0.105, 14, 14),
+      new THREE.SphereGeometry(0.1, 14, 14),
       type === 'panda' ? velvetMat(0x89685e, 0.48) : whiteMat
     );
-    pom.position.set(0, 0.46, -0.36);
+    pom.position.set(0, 0.94, -0.27);
     bodyPivot.add(pom);
   }
 
-  // ---------- BIG ADORABLE MOCHI HEAD ----------
+  // ---------- 4. BIG ADORABLE MOCHI HEAD (sitting cleanly on slender neck at y = 2.02!) ----------
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, 1.42, 0);
+  headGroup.position.set(0, 2.02, 0);
+  headGroup.scale.setScalar(0.92);
   bodyPivot.add(headGroup);
 
   const head = new THREE.Mesh(createMochiHeadGeometry(0.64), headMat);
@@ -1131,6 +1200,11 @@ export function createCharacter3D(type, options = {}) {
     headGroup,
     leftArmPivot,
     rightArmPivot,
+    leftElbowPivot: leftArmBuilt.elbowPivot,
+    rightElbowPivot: rightArmBuilt.elbowPivot,
+    restLeftShoulderZ: leftArmBuilt.restShoulderZ,
+    restRightShoulderZ: rightArmBuilt.restShoulderZ,
+    restElbowX: leftArmBuilt.restElbowX,
     leftLegPivot,
     rightLegPivot,
     tailPivot,
@@ -1346,10 +1420,10 @@ export class CafeScene3D {
     floor.receiveShadow = true;
     this.scene.add(floor);
 
-    // Back wall with pastel pink & cream stripes
+    // Back wall with pastel pink & cream stripes (wide enough to fill edge-to-edge on wide displays!)
     const wallGroup = new THREE.Group();
     wallGroup.position.set(0, 3.2, -3.2);
-    const stripeCount = 16;
+    const stripeCount = 24;
     for (let i = 0; i < stripeCount; i++) {
       const stripe = new THREE.Mesh(
         new THREE.BoxGeometry(1.15, 7.2, 0.25),
@@ -1766,40 +1840,40 @@ export class CafeScene3D {
 
     if (this.mode === 'menu') {
       if (isPortrait) {
-        // Pull back cleanly so taller full-legged chef hat clears top bar and macaron pedestal sits above bottom mobile panel
-        this.camPosTarget.set(0, 2.25, 8.65);
-        this.camLookTarget.set(0, 0.48, 0.35);
+        // Pull back cleanly so tall 2.6-head doll fits from chef hat top down to full macaron pedestal above mobile panel
+        this.camPosTarget.set(0, 2.75, 10.2);
+        this.camLookTarget.set(0, 0.78, 0.35);
       } else {
-        this.camPosTarget.set(0, 2.2, 6.9);
-        this.camLookTarget.set(0, 0.74, 0.35);
+        this.camPosTarget.set(0, 2.55, 8.2);
+        this.camLookTarget.set(0, 1.05, 0.35);
       }
     } else {
       if (this.focusedStation && this.stationPositions[this.focusedStation] !== undefined) {
         // Cinematic zoom-in right into the chosen 3D cooking / drink station!
         const sx = this.stationPositions[this.focusedStation];
         if (isPortrait) {
-          this.camPosTarget.set(sx * 0.88, 2.75, 4.65);
-          this.camLookTarget.set(sx * 0.92, 1.35, 0.25);
+          this.camPosTarget.set(sx * 0.88, 2.85, 4.9);
+          this.camLookTarget.set(sx * 0.92, 1.48, 0.25);
         } else {
-          this.camPosTarget.set(sx * 0.85, 2.55, 3.85);
-          this.camLookTarget.set(sx * 0.9, 1.48, 0.25);
+          this.camPosTarget.set(sx * 0.85, 2.68, 4.1);
+          this.camLookTarget.set(sx * 0.9, 1.62, 0.25);
         }
       } else if (isPortrait) {
-        // Portrait mobile gameplay: wide comfortable margin so all 3 customers + elevated chef fit cleanly inside 390px
-        this.camPosTarget.set(0, 4.7, 12.25);
-        this.camLookTarget.set(0, 0.25, 0.5);
+        // Portrait mobile gameplay: wide comfortable margin so all 3 tall chibi customers + chef behind counter fit cleanly
+        this.camPosTarget.set(0, 4.8, 12.6);
+        this.camLookTarget.set(0, 0.42, 0.5);
         if (this.chefMesh) {
-          this.chefMesh.position.y = 0.92;
+          this.chefMesh.position.y = 0.22;
           this.chefMesh.position.z = -0.92;
-          this.chefMesh.scale.setScalar(1.06);
+          this.chefMesh.scale.setScalar(1.0);
         }
       } else {
-        this.camPosTarget.set(0, 3.85, 8.95);
-        this.camLookTarget.set(0, 0.92, 0.55);
+        this.camPosTarget.set(0, 3.95, 9.35);
+        this.camLookTarget.set(0, 1.08, 0.55);
         if (this.chefMesh) {
-          this.chefMesh.position.y = 0.68;
+          this.chefMesh.position.y = 0.06;
           this.chefMesh.position.z = -0.82;
-          this.chefMesh.scale.setScalar(1.08);
+          this.chefMesh.scale.setScalar(1.0);
         }
       }
     }
@@ -1839,9 +1913,9 @@ export class CafeScene3D {
       this.counterGroup.visible = true;
       this.pedestalGroup.visible = false;
       if (this.chefMesh) {
-        this.chefMesh.position.set(0, 0.68, -0.82);
+        this.chefMesh.position.set(0, 0.06, -0.82);
         this.chefMesh.rotation.y = 0;
-        this.chefMesh.scale.setScalar(1.08);
+        this.chefMesh.scale.setScalar(1.0);
       }
     }
     this.applyCameraForViewport(false);
@@ -1860,8 +1934,8 @@ export class CafeScene3D {
       this.chefMesh.scale.setScalar(1.0);
       this.chefMesh.rotation.y = this.chefPreviewYaw;
     } else {
-      this.chefMesh.position.set(0, 0.68, -0.82);
-      this.chefMesh.scale.setScalar(1.08);
+      this.chefMesh.position.set(0, 0.06, -0.82);
+      this.chefMesh.scale.setScalar(1.0);
     }
     this.scene.add(this.chefMesh);
     this.triggerChefHappy(0.85);
@@ -1922,7 +1996,7 @@ export class CafeScene3D {
     const entryX = targetX <= 0 ? -6.8 : 6.8;
     const mesh = createCharacter3D(custData.type, { isChef: false, isVip: custData.vip });
     mesh.position.set(entryX, 0.0, 2.18);
-    mesh.scale.setScalar(isPortrait ? 0.78 : 0.92);
+    mesh.scale.setScalar(isPortrait ? 0.68 : 0.78);
     mesh.rotation.y = targetX < 0 ? 0.22 : targetX > 0 ? -0.22 : 0;
     mesh.userData.customerId = custData.id;
     mesh.userData.slotIndex = custData.slot;
@@ -1966,7 +2040,7 @@ export class CafeScene3D {
     const rec = this.customers.get(customerId);
     if (!rec) return null;
     const pos = rec.mesh.position.clone();
-    pos.y += 2.28;
+    pos.y += 2.85 * rec.mesh.scale.y;
     pos.project(this.camera);
     const rect = this.canvas.getBoundingClientRect();
     return {
@@ -2074,16 +2148,28 @@ export class CafeScene3D {
       u.happyTimer = Math.max(0, u.happyTimer - dt);
     }
     const speed = isHappy ? 12 : 3.2;
-    const amp = isHappy ? 0.14 : 0.036;
+    const amp = isHappy ? 0.14 : 0.032;
+    const restLZ = u.restLeftShoulderZ ?? -0.16;
+    const restRZ = u.restRightShoulderZ ?? 0.16;
+    const restEX = u.restElbowX ?? -0.42;
+
     let targetBodyY = Math.abs(Math.sin(this.time * speed + u.phase)) * amp;
     let targetBodyRoll = 0;
-    let targetHeadZ = Math.sin(this.time * 2.1 + u.phase) * 0.06;
+    let targetHeadZ = Math.sin(this.time * 2.1 + u.phase) * 0.05;
     let targetHeadY = 0;
     let targetHeadX = 0;
-    let targetLeftArmZ = Math.sin(this.time * 3 + u.phase) * 0.08;
-    let targetRightArmZ = -Math.sin(this.time * 3 + u.phase) * 0.08;
-    let targetLeftArmX = 0;
-    let targetRightArmX = 0;
+    let targetLeftArmZ = restLZ + Math.sin(this.time * 2.8 + u.phase) * 0.04;
+    let targetRightArmZ = restRZ - Math.sin(this.time * 2.8 + u.phase) * 0.04;
+    let targetLeftArmX = -0.08;
+    let targetRightArmX = -0.12;
+    let targetLeftElbowX = restEX;
+    let targetRightElbowX = restEX - 0.14;
+
+    if (u.isWalking && !isHappy && !(mesh === this.chefMesh && this.focusedStation)) {
+      const swing = Math.sin(this.time * 13 + u.phase) * 0.35;
+      targetLeftArmX = -swing;
+      targetRightArmX = swing;
+    }
 
     if (mesh === this.chefMesh && this.focusedStation) {
       const a = this.chefAction;
@@ -2095,81 +2181,91 @@ export class CafeScene3D {
       }
 
       if (a.type === 'drag') {
-        // Look and reach smoothly toward the player's dragged ingredient!
         targetHeadY = a.nx * 0.42;
-        targetHeadX = 0.12 + a.ny * 0.18;
-        targetHeadZ = -a.nx * 0.16;
-        targetBodyRoll = -a.nx * 0.09;
-        targetLeftArmZ = 0.65 - a.nx * 0.45;
-        targetRightArmZ = -0.65 - a.nx * 0.45;
-        targetLeftArmX = -0.55 + a.ny * 0.25;
-        targetRightArmX = -0.55 + a.ny * 0.25;
+        targetHeadX = 0.14 + a.ny * 0.18;
+        targetHeadZ = -a.nx * 0.15;
+        targetBodyRoll = -a.nx * 0.08;
+        targetLeftArmZ = restLZ - a.nx * 0.28;
+        targetRightArmZ = restRZ - a.nx * 0.28;
+        targetLeftArmX = -0.58 + a.ny * 0.25;
+        targetRightArmX = -0.68 + a.ny * 0.25;
+        targetLeftElbowX = -0.55;
+        targetRightElbowX = -0.62;
       } else if (a.type === 'pour' && a.holding) {
-        // Lean forward holding dispenser spout while tea/batter pours!
         targetHeadX = 0.22;
         targetHeadZ = Math.sin(this.time * 10) * 0.04;
         targetBodyY = 0.02 + Math.sin(this.time * 18) * 0.015;
-        targetLeftArmZ = 0.55;
-        targetRightArmZ = -0.55;
         targetLeftArmX = -0.78;
         targetRightArmX = -0.78;
+        targetLeftElbowX = -0.65;
+        targetRightElbowX = -0.65;
       } else if (a.type === 'shake') {
-        // Both arms raised shaking left & right in sync with player's shake!
         const s = a.dir * Math.sin((a.timer / 0.36) * Math.PI);
-        targetBodyRoll = s * 0.22;
-        targetBodyY = Math.abs(s) * 0.12;
-        targetHeadZ = s * 0.24;
-        targetLeftArmZ = 1.55 + s * 0.45;
-        targetRightArmZ = -1.55 + s * 0.45;
-        targetLeftArmX = -0.4;
-        targetRightArmX = -0.4;
+        targetBodyRoll = s * 0.18;
+        targetBodyY = Math.abs(s) * 0.11;
+        targetHeadZ = s * 0.22;
+        targetLeftArmZ = -0.55 + s * 0.35;
+        targetRightArmZ = 0.55 + s * 0.35;
+        targetLeftArmX = -1.15;
+        targetRightArmX = -1.15;
+        targetLeftElbowX = -1.05;
+        targetRightElbowX = -1.05;
       } else if (a.type === 'whisk') {
-        // Swirl right whisk arm in lively circles synced to player's whisk angle!
         targetHeadX = 0.18;
-        targetHeadZ = Math.cos(a.whiskAngle) * 0.12;
+        targetHeadZ = Math.cos(a.whiskAngle) * 0.1;
         targetBodyY = 0.04 + Math.abs(Math.sin(a.whiskAngle)) * 0.05;
-        targetLeftArmZ = 0.45;
-        targetLeftArmX = -0.45;
-        targetRightArmZ = -0.75 + Math.sin(a.whiskAngle) * 0.45;
-        targetRightArmX = -0.65 + Math.cos(a.whiskAngle) * 0.38;
+        targetLeftArmX = -0.5;
+        targetRightArmZ = 0.22 + Math.sin(a.whiskAngle) * 0.38;
+        targetRightArmX = -0.72 + Math.cos(a.whiskAngle) * 0.32;
+        targetRightElbowX = -0.85;
       } else if (a.type === 'oven_watch') {
-        // Head follows the moving oven timing needle left-to-right!
         const n = (a.needle - 0.5) * 2;
         targetHeadY = n * 0.42;
         targetHeadZ = -n * 0.12;
         targetHeadX = 0.12;
-        targetLeftArmZ = 0.32;
-        targetRightArmZ = -0.32;
+        targetLeftArmX = -0.35;
+        targetRightArmX = -0.35;
+        targetLeftElbowX = -0.6;
+        targetRightElbowX = -0.6;
       } else if (a.type === 'flip') {
-        // Energetic upward toss jump while flipping pancake!
         const p = Math.sin((a.timer / 0.55) * Math.PI);
-        targetBodyY = p * 0.28;
-        targetHeadX = -p * 0.28;
-        targetLeftArmZ = 1.85 * p + 0.3;
-        targetRightArmZ = -1.85 * p - 0.3;
-        targetLeftArmX = -0.5 * p;
-        targetRightArmX = -0.5 * p;
+        targetBodyY = p * 0.25;
+        targetHeadX = -p * 0.25;
+        targetLeftArmZ = -0.3 - p * 0.9;
+        targetRightArmZ = 0.3 + p * 0.9;
+        targetLeftArmX = -0.4 - p * 0.95;
+        targetRightArmX = -0.4 - p * 0.95;
+        targetLeftElbowX = -0.35;
+        targetRightElbowX = -0.35;
       } else if (a.type === 'scoop' || a.type === 'pipe') {
-        // Cute tactile downward dab/press bounce
         const p = Math.sin((a.timer / 0.38) * Math.PI);
-        targetBodyY = p * 0.1;
-        targetHeadX = 0.18 * p;
-        targetRightArmZ = -0.95 - p * 0.4;
-        targetRightArmX = -0.7 * p;
-        targetLeftArmZ = 0.5 + p * 0.25;
+        targetBodyY = p * 0.08;
+        targetHeadX = 0.16 * p;
+        targetRightArmX = -0.5 - p * 0.45;
+        targetRightElbowX = -0.65 - p * 0.3;
+        targetLeftArmX = -0.3 - p * 0.2;
       } else if (isHappy) {
-        targetLeftArmZ = 1.65 + Math.sin(this.time * 16) * 0.35;
-        targetRightArmZ = -1.65 - Math.sin(this.time * 16) * 0.35;
+        targetLeftArmZ = -0.85 - Math.sin(this.time * 14) * 0.22;
+        targetRightArmZ = 0.85 + Math.sin(this.time * 14) * 0.22;
+        targetLeftArmX = -1.25;
+        targetRightArmX = -1.25;
+        targetLeftElbowX = -0.9;
+        targetRightElbowX = -0.9;
       } else {
-        // Attentive idle ready-to-cook posture
         targetHeadX = 0.08;
-        targetLeftArmZ = 0.35 + Math.sin(this.time * 4) * 0.08;
-        targetRightArmZ = -0.45 - Math.sin(this.time * 4) * 0.08;
-        targetRightArmX = -0.25;
+        targetLeftArmX = -0.32;
+        targetRightArmX = -0.42;
+        targetLeftElbowX = -0.55;
+        targetRightElbowX = -0.7;
       }
     } else if (isHappy) {
-      targetLeftArmZ = 1.65 + Math.sin(this.time * 16) * 0.35;
-      targetRightArmZ = -1.65 - Math.sin(this.time * 16) * 0.35;
+      // Adorable Nendoroid raised-arms wave with bent elbows!
+      targetLeftArmZ = -0.85 - Math.sin(this.time * 14) * 0.22;
+      targetRightArmZ = 0.85 + Math.sin(this.time * 14) * 0.22;
+      targetLeftArmX = -1.2;
+      targetRightArmX = -1.2;
+      targetLeftElbowX = -0.85;
+      targetRightElbowX = -0.85;
     }
 
     const k = Math.min(1, dt * 16);
@@ -2182,6 +2278,10 @@ export class CafeScene3D {
     u.rightArmPivot.rotation.z = THREE.MathUtils.lerp(u.rightArmPivot.rotation.z, targetRightArmZ, k);
     u.leftArmPivot.rotation.x = THREE.MathUtils.lerp(u.leftArmPivot.rotation.x, targetLeftArmX, k);
     u.rightArmPivot.rotation.x = THREE.MathUtils.lerp(u.rightArmPivot.rotation.x, targetRightArmX, k);
+    if (u.leftElbowPivot && u.rightElbowPivot) {
+      u.leftElbowPivot.rotation.x = THREE.MathUtils.lerp(u.leftElbowPivot.rotation.x, targetLeftElbowX, k);
+      u.rightElbowPivot.rotation.x = THREE.MathUtils.lerp(u.rightElbowPivot.rotation.x, targetRightElbowX, k);
+    }
 
     if (u.leftLegPivot && u.rightLegPivot) {
       let targetLeftLegX = 0;
