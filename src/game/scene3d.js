@@ -1,35 +1,35 @@
 import * as THREE from 'three';
 
 // ---------- SOFT VELVET CLAY MATERIALS ----------
-function velvetMat(color, roughness = 0.5, extra = {}) {
+function velvetMat(color, roughness = 0.48, extra = {}) {
   return new THREE.MeshPhysicalMaterial({
     color,
     roughness,
-    metalness: 0.02,
-    clearcoat: 0.14,
-    clearcoatRoughness: 0.42,
-    sheen: 0.35,
-    sheenRoughness: 0.7,
-    sheenColor: new THREE.Color(0xfff0f6),
+    metalness: 0.01,
+    clearcoat: 0.16,
+    clearcoatRoughness: 0.38,
+    sheen: 0.45,
+    sheenRoughness: 0.65,
+    sheenColor: new THREE.Color(0xfff4f8),
     ...extra,
   });
 }
 
-function glossyMat(color, roughness = 0.24, metalness = 0.06, extra = {}) {
+function glossyMat(color, roughness = 0.22, metalness = 0.06, extra = {}) {
   return new THREE.MeshPhysicalMaterial({
     color,
     roughness,
     metalness,
-    clearcoat: 0.45,
-    clearcoatRoughness: 0.2,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.18,
     ...extra,
   });
 }
 
-// ---------- HIGH-CRAFT KAWAII FACE TEXTURES (CACHED) ----------
+// ---------- ULTRA-KAWAII 256px DOLL FACE TEXTURES (CACHED) ----------
 const textureCache = new Map();
 
-function getCachedTexture(key, drawFn, size = 192) {
+function getCachedTexture(key, drawFn, size = 256) {
   if (textureCache.has(key)) return textureCache.get(key);
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -43,203 +43,231 @@ function getCachedTexture(key, drawFn, size = 192) {
   return tex;
 }
 
-function getEyeTexture(irisColor = '#7B4B3A', hasLashes = false, side = 'left', style = 'sparkle') {
-  const key = `eye_${irisColor}_${hasLashes}_${side}_${style}`;
+function drawFourPointStar(ctx, x, y, r, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, -r);
+  ctx.quadraticCurveTo(0, 0, r, 0);
+  ctx.quadraticCurveTo(0, 0, 0, r);
+  ctx.quadraticCurveTo(0, 0, -r, 0);
+  ctx.quadraticCurveTo(0, 0, 0, -r);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function getEyeTexture(irisColor = '#8B4A62', hasLashes = false, side = 'left', style = 'sparkle', browStyle = 'curve') {
+  const key = `eye2_${irisColor}_${hasLashes}_${side}_${style}_${browStyle}`;
   return getCachedTexture(key, (ctx, s) => {
-    const cx = s / 2;
-    const cy = s / 2;
+    const cx = s * 0.5;
+    const cy = s * 0.57;
+    const dir = side === 'left' ? -1 : 1;
     ctx.clearRect(0, 0, s, s);
 
+    // Cute delicate eyebrow above eye!
+    ctx.save();
+    ctx.fillStyle = '#7A4C47';
+    ctx.strokeStyle = '#7A4C47';
+    ctx.lineCap = 'round';
+    if (browStyle === 'dot') {
+      // Adorable tiny Sanrio/animal dot eyebrow!
+      ctx.beginPath();
+      ctx.ellipse(cx - dir * s * 0.04, s * 0.16, s * 0.068, s * 0.045, dir * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (browStyle === 'curve') {
+      ctx.lineWidth = s * 0.038;
+      ctx.beginPath();
+      ctx.moveTo(cx - s * 0.16, s * 0.18);
+      ctx.quadraticCurveTo(cx, s * 0.11, cx + s * 0.16, s * 0.17);
+      ctx.stroke();
+    }
+    ctx.restore();
+
     if (style === 'happy') {
-      // Adorable curved smiling eye ^ ^
-      ctx.strokeStyle = '#5B3A31';
-      ctx.lineWidth = s * 0.1;
+      // Joyful plump curved smile eye ^ ^
+      ctx.strokeStyle = '#53302A';
+      ctx.lineWidth = s * 0.092;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(cx, cy + s * 0.14, s * 0.28, Math.PI * 1.14, Math.PI * 1.86);
+      ctx.arc(cx, cy + s * 0.12, s * 0.27, Math.PI * 1.15, Math.PI * 1.85);
       ctx.stroke();
       if (hasLashes) {
-        const dir = side === 'left' ? -1 : 1;
-        ctx.lineWidth = s * 0.055;
+        ctx.lineWidth = s * 0.048;
         ctx.beginPath();
-        ctx.moveTo(cx + dir * s * 0.24, cy - s * 0.01);
-        ctx.lineTo(cx + dir * s * 0.34, cy - s * 0.08);
+        ctx.moveTo(cx + dir * s * 0.23, cy - s * 0.02);
+        ctx.lineTo(cx + dir * s * 0.34, cy - s * 0.09);
         ctx.stroke();
       }
       return;
     }
 
     if (style === 'chill') {
-      // Super chill cute capybara half-closed eyes
-      ctx.strokeStyle = '#54352B';
-      ctx.lineWidth = s * 0.085;
+      // Cozy serene half-moon capybara eye
+      ctx.strokeStyle = '#523228';
+      ctx.lineWidth = s * 0.075;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(cx - s * 0.25, cy - s * 0.02);
-      ctx.quadraticCurveTo(cx, cy + s * 0.05, cx + s * 0.25, cy - s * 0.02);
+      ctx.moveTo(cx - s * 0.24, cy - s * 0.01);
+      ctx.quadraticCurveTo(cx, cy + s * 0.07, cx + s * 0.24, cy - s * 0.01);
       ctx.stroke();
-      ctx.fillStyle = '#4A2E25';
+      ctx.fillStyle = '#472B22';
       ctx.beginPath();
       ctx.arc(cx, cy + s * 0.04, s * 0.11, 0, Math.PI);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath();
+      ctx.arc(cx - s * 0.04, cy + s * 0.07, s * 0.032, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
 
-    // Big glossy kawaii anime/doll eye
-    const rx = s * 0.27;
-    const ry = s * 0.31;
+    // Jewel-like glossy Nendoroid / Sanrio doll eye!
+    const rx = s * 0.295;
+    const ry = s * 0.33;
 
-    // Soft outer dark cocoa rim
+    // Soft outer dark chocolate outline
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#4B2E28';
+    ctx.fillStyle = '#452622';
     ctx.fill();
 
-    // Rich warm gradient iris inside
+    // Rich jewel gradient iris
     const grad = ctx.createLinearGradient(cx, cy - ry, cx, cy + ry);
-    grad.addColorStop(0.0, '#3C221D');
-    grad.addColorStop(0.45, irisColor);
-    grad.addColorStop(1.0, '#FFB7CE');
+    grad.addColorStop(0.0, '#361B1A');
+    grad.addColorStop(0.38, irisColor);
+    grad.addColorStop(0.82, '#FF9FC1');
+    grad.addColorStop(1.0, '#FFE0EC');
     ctx.beginPath();
-    ctx.ellipse(cx, cy + s * 0.02, rx * 0.84, ry * 0.84, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + s * 0.015, rx * 0.87, ry * 0.87, 0, 0, Math.PI * 2);
     ctx.fillStyle = grad;
     ctx.fill();
 
     // Deep glossy pupil center
     ctx.beginPath();
-    ctx.ellipse(cx, cy - s * 0.01, rx * 0.52, ry * 0.52, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#331C18';
+    ctx.ellipse(cx, cy - s * 0.02, rx * 0.5, ry * 0.52, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#2E1615';
     ctx.fill();
 
-    // Lower warm crescent glow
+    // Luminous pastel crescent glow at bottom of iris
     ctx.beginPath();
-    ctx.arc(cx, cy + ry * 0.44, rx * 0.46, 0.15 * Math.PI, 0.85 * Math.PI);
-    ctx.strokeStyle = 'rgba(255, 232, 240, 0.78)';
-    ctx.lineWidth = s * 0.048;
-    ctx.lineCap = 'round';
-    ctx.stroke();
+    ctx.ellipse(cx, cy + ry * 0.48, rx * 0.52, ry * 0.24, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 236, 244, 0.72)';
+    ctx.fill();
 
-    // Big main catchlight (top-left)
+    // Big glossy oval catchlight (top-left)
     ctx.beginPath();
-    ctx.ellipse(cx - rx * 0.34, cy - ry * 0.36, rx * 0.33, ry * 0.26, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(cx - rx * 0.34, cy - ry * 0.34, rx * 0.33, ry * 0.27, -0.35, 0, Math.PI * 2);
     ctx.fillStyle = '#FFFFFF';
     ctx.fill();
 
-    // Tiny sparkle catchlight (bottom-right)
+    // Sparkling 4-point star catchlight (bottom-right)!
+    drawFourPointStar(ctx, cx + rx * 0.32, cy + ry * 0.32, rx * 0.27, '#FFFFFF');
+
+    // Tiny pearly dot (top-right)
     ctx.beginPath();
-    ctx.arc(cx + rx * 0.32, cy + ry * 0.28, rx * 0.14, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.arc(cx + rx * 0.34, cy - ry * 0.26, rx * 0.11, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 250, 253, 0.95)';
     ctx.fill();
 
-    // Tiny star dot (top-right)
+    // Thick velvet upper lashline + delicate winged lashes!
+    ctx.strokeStyle = '#472723';
+    ctx.lineCap = 'round';
+    ctx.lineWidth = s * 0.055;
     ctx.beginPath();
-    ctx.arc(cx + rx * 0.3, cy - ry * 0.25, rx * 0.09, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 245, 250, 0.9)';
-    ctx.fill();
+    ctx.ellipse(cx, cy - s * 0.01, rx * 0.98, ry * 0.98, 0, Math.PI * 1.12, Math.PI * 1.88);
+    ctx.stroke();
 
-    // Delicate cute eyelashes for chibi/bunny/cat
     if (hasLashes) {
-      const dir = side === 'left' ? -1 : 1;
-      ctx.strokeStyle = '#53322C';
-      ctx.lineCap = 'round';
-      ctx.lineWidth = s * 0.05;
+      ctx.lineWidth = s * 0.044;
       ctx.beginPath();
-      ctx.moveTo(cx + dir * rx * 0.78, cy - ry * 0.56);
-      ctx.quadraticCurveTo(cx + dir * rx * 1.12, cy - ry * 0.78, cx + dir * rx * 1.24, cy - ry * 0.92);
+      ctx.moveTo(cx + dir * rx * 0.82, cy - ry * 0.52);
+      ctx.quadraticCurveTo(cx + dir * rx * 1.14, cy - ry * 0.74, cx + dir * rx * 1.24, cy - ry * 0.88);
       ctx.stroke();
 
-      ctx.lineWidth = s * 0.036;
+      ctx.lineWidth = s * 0.032;
       ctx.beginPath();
-      ctx.moveTo(cx + dir * rx * 0.9, cy - ry * 0.22);
-      ctx.lineTo(cx + dir * rx * 1.2, cy - ry * 0.35);
+      ctx.moveTo(cx + dir * rx * 0.94, cy - ry * 0.18);
+      ctx.lineTo(cx + dir * rx * 1.22, cy - ry * 0.32);
       ctx.stroke();
     }
   });
 }
 
-function getBlushTexture(color = '255, 138, 174') {
-  return getCachedTexture(`blush_${color}`, (ctx, s) => {
+function getBlushTexture(color = '255, 134, 174') {
+  return getCachedTexture(`blush2_${color}`, (ctx, s) => {
     const cx = s / 2;
     const cy = s / 2;
-    const g = ctx.createRadialGradient(cx, cy, s * 0.04, cx, cy, s * 0.44);
-    g.addColorStop(0, `rgba(${color}, 0.72)`);
-    g.addColorStop(0.55, `rgba(${color}, 0.36)`);
+    const g = ctx.createRadialGradient(cx, cy, s * 0.03, cx, cy, s * 0.46);
+    g.addColorStop(0, `rgba(${color}, 0.68)`);
+    g.addColorStop(0.5, `rgba(${color}, 0.32)`);
     g.addColorStop(1, `rgba(${color}, 0)`);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, s, s);
 
-    // Subtle kawaii blush highlight lines (//)
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.lineWidth = s * 0.042;
-    ctx.lineCap = 'round';
-    [-0.1, 0.08].forEach((ox) => {
-      ctx.beginPath();
-      ctx.moveTo(cx + ox * s - s * 0.05, cy + s * 0.07);
-      ctx.lineTo(cx + ox * s + s * 0.04, cy - s * 0.07);
-      ctx.stroke();
-    });
+    // Ultra-soft pearly highlight shimmer
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(cx - s * 0.08, cy - s * 0.04, s * 0.09, s * 0.045, -0.3, 0, Math.PI * 2);
+    ctx.fill();
   }, 128);
 }
 
 function getMouthTexture(style = 'smile') {
-  return getCachedTexture(`mouth_${style}`, (ctx, s) => {
+  return getCachedTexture(`mouth2_${style}`, (ctx, s) => {
     const cx = s / 2;
     const cy = s / 2;
     ctx.clearRect(0, 0, s, s);
-    ctx.strokeStyle = '#6A4138';
-    ctx.lineWidth = s * 0.075;
+    ctx.strokeStyle = '#6B3E36';
+    ctx.lineWidth = s * 0.068;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
     if (style === 'happy') {
-      // Sweet open strawberry smile
-      ctx.fillStyle = '#FF7FA8';
+      ctx.fillStyle = '#FF7BA6';
       ctx.beginPath();
-      ctx.moveTo(cx - s * 0.24, cy - s * 0.08);
-      ctx.quadraticCurveTo(cx, cy - s * 0.02, cx + s * 0.24, cy - s * 0.08);
-      ctx.quadraticCurveTo(cx + s * 0.2, cy + s * 0.28, cx, cy + s * 0.28);
-      ctx.quadraticCurveTo(cx - s * 0.2, cy + s * 0.28, cx - s * 0.24, cy - s * 0.08);
+      ctx.moveTo(cx - s * 0.22, cy - s * 0.08);
+      ctx.quadraticCurveTo(cx, cy - s * 0.02, cx + s * 0.22, cy - s * 0.08);
+      ctx.quadraticCurveTo(cx + s * 0.19, cy + s * 0.26, cx, cy + s * 0.26);
+      ctx.quadraticCurveTo(cx - s * 0.19, cy + s * 0.26, cx - s * 0.22, cy - s * 0.08);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      // Cute pink tongue highlight
-      ctx.fillStyle = '#FFAEC9';
+      ctx.fillStyle = '#FFB6CF';
       ctx.beginPath();
-      ctx.ellipse(cx, cy + s * 0.16, s * 0.12, s * 0.07, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + s * 0.15, s * 0.11, s * 0.065, 0, 0, Math.PI * 2);
       ctx.fill();
       return;
     }
 
     if (style === 'cat') {
-      // Classic adorable :3 kitty mouth
       ctx.beginPath();
-      ctx.arc(cx - s * 0.13, cy - s * 0.02, s * 0.13, 0.15 * Math.PI, 0.96 * Math.PI);
-      ctx.arc(cx + s * 0.13, cy - s * 0.02, s * 0.13, 0.04 * Math.PI, 0.85 * Math.PI);
+      ctx.arc(cx - s * 0.115, cy - s * 0.02, s * 0.115, 0.15 * Math.PI, 0.96 * Math.PI);
+      ctx.arc(cx + s * 0.115, cy - s * 0.02, s * 0.115, 0.04 * Math.PI, 0.85 * Math.PI);
       ctx.stroke();
       return;
     }
 
     if (style === 'puppy') {
-      // :3 mouth with tiny adorable pink blep tongue!
       ctx.fillStyle = '#FF8DB1';
       ctx.beginPath();
-      ctx.ellipse(cx, cy + s * 0.12, s * 0.1, s * 0.12, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy + s * 0.11, s * 0.095, s * 0.11, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#6A4138';
-      ctx.lineWidth = s * 0.045;
+      ctx.strokeStyle = '#6B3E36';
+      ctx.lineWidth = s * 0.04;
       ctx.stroke();
-
-      ctx.lineWidth = s * 0.075;
+      ctx.lineWidth = s * 0.068;
       ctx.beginPath();
-      ctx.arc(cx - s * 0.13, cy - s * 0.03, s * 0.13, 0.15 * Math.PI, 0.96 * Math.PI);
-      ctx.arc(cx + s * 0.13, cy - s * 0.03, s * 0.13, 0.04 * Math.PI, 0.85 * Math.PI);
+      ctx.arc(cx - s * 0.115, cy - s * 0.03, s * 0.115, 0.15 * Math.PI, 0.96 * Math.PI);
+      ctx.arc(cx + s * 0.115, cy - s * 0.03, s * 0.115, 0.04 * Math.PI, 0.85 * Math.PI);
       ctx.stroke();
       return;
     }
 
-    // Sweet small chibi smile
+    // Sweet tiny doll smile with rosy undertone
     ctx.beginPath();
-    ctx.arc(cx, cy - s * 0.08, s * 0.17, 0.22 * Math.PI, 0.78 * Math.PI);
+    ctx.arc(cx, cy - s * 0.08, s * 0.145, 0.22 * Math.PI, 0.78 * Math.PI);
     ctx.stroke();
   }, 128);
 }
@@ -259,27 +287,27 @@ function createSticker(texture, w, h) {
 // Helper: cute 3D satin bow
 function createRibbonBow(color = 0xff75a0, centerColor = 0xffa6c4, scale = 1) {
   const g = new THREE.Group();
-  const mat = velvetMat(color, 0.36);
-  const cMat = velvetMat(centerColor, 0.35);
+  const mat = velvetMat(color, 0.34);
+  const cMat = velvetMat(centerColor, 0.34);
 
-  const loopGeo = new THREE.SphereGeometry(0.11, 16, 14);
-  loopGeo.scale(1.3, 0.9, 0.55);
+  const loopGeo = new THREE.SphereGeometry(0.11, 18, 14);
+  loopGeo.scale(1.32, 0.88, 0.52);
   const l = new THREE.Mesh(loopGeo, mat);
   l.position.set(-0.11, 0, 0);
-  l.rotation.z = 0.18;
+  l.rotation.z = 0.2;
   const r = new THREE.Mesh(loopGeo, mat);
   r.position.set(0.11, 0, 0);
-  r.rotation.z = -0.18;
+  r.rotation.z = -0.2;
   const c = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 14), cMat);
   c.scale.set(0.95, 0.9, 0.8);
 
-  const tailGeo = new THREE.CapsuleGeometry(0.032, 0.1, 6, 10);
+  const tailGeo = new THREE.CapsuleGeometry(0.03, 0.11, 6, 10);
   const tL = new THREE.Mesh(tailGeo, mat);
-  tL.position.set(-0.06, -0.11, -0.02);
-  tL.rotation.z = -0.3;
+  tL.position.set(-0.065, -0.115, -0.02);
+  tL.rotation.z = -0.32;
   const tR = new THREE.Mesh(tailGeo, mat);
-  tR.position.set(0.06, -0.11, -0.02);
-  tR.rotation.z = 0.3;
+  tR.position.set(0.065, -0.115, -0.02);
+  tR.rotation.z = 0.32;
 
   g.add(l, r, c, tL, tR);
   g.scale.setScalar(scale);
@@ -289,13 +317,13 @@ function createRibbonBow(color = 0xff75a0, centerColor = 0xffa6c4, scale = 1) {
 // Helper: cute 5-petal sakura blossom
 function createSakuraFlower(scale = 1) {
   const g = new THREE.Group();
-  const pMat = velvetMat(0xffb8d2, 0.38);
-  const cMat = glossyMat(0xffe885, 0.25);
+  const pMat = velvetMat(0xffb8d4, 0.36);
+  const cMat = glossyMat(0xffe885, 0.24);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;
     const petal = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), pMat);
-    petal.scale.set(0.85, 1.18, 0.45);
-    petal.position.set(Math.cos(a) * 0.085, Math.sin(a) * 0.085, 0);
+    petal.scale.set(0.86, 1.2, 0.44);
+    petal.position.set(Math.cos(a) * 0.086, Math.sin(a) * 0.086, 0);
     petal.rotation.z = a - Math.PI / 2;
     g.add(petal);
   }
@@ -306,39 +334,114 @@ function createSakuraFlower(scale = 1) {
   return g;
 }
 
-// Helper: build soft mochi-shaped head (wider squishy cheeks at bottom!)
-function createMochiHeadGeometry(radius = 0.62) {
-  const geo = new THREE.SphereGeometry(radius, 36, 28);
+// Helper: build soft mochi-shaped doll head (wider squishy cheeks in lower half!)
+function createMochiHeadGeometry(radius = 0.64) {
+  const geo = new THREE.SphereGeometry(radius, 40, 32);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i);
-    let y = pos.getY(i);
-    let z = pos.getZ(i);
-    const yn = y / radius; // -1..1
-    // Chubby squishy cheeks in lower half, gently tapered crown on top
-    const cheekFactor = 1.07 + Math.max(0, -yn) * 0.1 - Math.max(0, yn) * 0.04;
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const yn = y / radius;
+    const cheekFactor = 1.08 + Math.max(0, -yn) * 0.12 - Math.max(0, yn) * 0.04;
     const heightFactor = 0.91;
-    const depthFactor = 0.94 + Math.max(0, -yn) * 0.04;
+    const depthFactor = 0.95 + Math.max(0, -yn) * 0.05;
     pos.setXYZ(i, x * cheekFactor, y * heightFactor, z * depthFactor);
   }
   geo.computeVertexNormals();
   return geo;
 }
 
-// Helper: cute rounded animal ear (never harsh pointy cone!)
-function createSoftCatEar(outerMat, innerMat) {
+// Helper: smooth flared ruffled doll dress skirt (continuous wavy hem, zero clunky spheres!)
+function createRuffledSkirtGeometry(topR = 0.27, botR = 0.48, height = 0.37) {
+  const geo = new THREE.CylinderGeometry(topR, botR, height, 56, 10, false);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const t = Math.max(0, (height * 0.5 - y) / height); // 0 at waist, 1 at hem
+    const ang = Math.atan2(z, x);
+    const r = Math.hypot(x, z);
+    const bellCurve = 1 + Math.sin(t * Math.PI * 0.85) * 0.08;
+    const ruffle = 1 + Math.sin(ang * 10) * 0.085 * t * t;
+    const hemWaveY = Math.cos(ang * 10) * 0.024 * t * t;
+    const nr = r * bellCurve * ruffle;
+    pos.setXYZ(i, Math.cos(ang) * nr, y + hemWaveY, Math.sin(ang) * nr);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Helper: smooth sculpted plush cat ear via beveled ExtrudeGeometry
+function createPlushCatEar(outerMat, innerMat) {
   const g = new THREE.Group();
-  const outer = new THREE.Mesh(new THREE.SphereGeometry(0.21, 20, 18), outerMat);
-  outer.scale.set(0.88, 1.32, 0.56);
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.17, 0);
+  shape.quadraticCurveTo(-0.16, 0.24, 0, 0.34);
+  shape.quadraticCurveTo(0.16, 0.24, 0.17, 0);
+  shape.quadraticCurveTo(0, -0.06, -0.17, 0);
+
+  const outerGeo = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.06,
+    bevelEnabled: true,
+    bevelThickness: 0.055,
+    bevelSize: 0.045,
+    bevelSegments: 6,
+    curveSegments: 14,
+  });
+  outerGeo.center();
+  const outer = new THREE.Mesh(outerGeo, outerMat);
   outer.castShadow = true;
-  const inner = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 14), innerMat);
-  inner.scale.set(0.82, 1.24, 0.35);
-  inner.position.set(0, -0.02, 0.085);
+
+  const inShape = new THREE.Shape();
+  inShape.moveTo(-0.1, 0);
+  inShape.quadraticCurveTo(-0.09, 0.15, 0, 0.22);
+  inShape.quadraticCurveTo(0.09, 0.15, 0.1, 0);
+  inShape.quadraticCurveTo(0, -0.03, -0.1, 0);
+  const inGeo = new THREE.ExtrudeGeometry(inShape, {
+    depth: 0.02,
+    bevelEnabled: true,
+    bevelThickness: 0.02,
+    bevelSize: 0.015,
+    bevelSegments: 4,
+    curveSegments: 12,
+  });
+  inGeo.center();
+  const inner = new THREE.Mesh(inGeo, innerMat);
+  inner.position.set(0, -0.02, 0.072);
+
   g.add(outer, inner);
   return g;
 }
 
-// ---------- CREATE SUPER-KAWAII 3D CHARACTER ----------
+// Helper: smooth tapered doll hair strand curving organically around head!
+function createHairStrand(points, rStart, rEnd, mat) {
+  const curve = new THREE.CatmullRomCurve3(points);
+  const segs = 16;
+  const radSegs = 12;
+  const geo = new THREE.TubeGeometry(curve, segs, 1, radSegs, false);
+  const pos = geo.attributes.position;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const center = curve.getPointAt(t);
+    // Smooth tapered teardrop width
+    const rad = rStart * (1 - t) + rEnd * t + Math.sin(t * Math.PI) * rStart * 0.25;
+    for (let j = 0; j <= radSegs; j++) {
+      const idx = i * (radSegs + 1) + j;
+      const vx = pos.getX(idx) - center.x;
+      const vy = pos.getY(idx) - center.y;
+      const vz = pos.getZ(idx) - center.z;
+      pos.setXYZ(idx, center.x + vx * rad, center.y + vy * rad, center.z + vz * rad * 0.65);
+    }
+  }
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  return mesh;
+}
+
+// ---------- CREATE ULTRA-ADORABLE 3D CHARACTER ----------
 export function createCharacter3D(type, options = {}) {
   const { isChef = false, isVip = false } = options;
   const root = new THREE.Group();
@@ -346,192 +449,186 @@ export function createCharacter3D(type, options = {}) {
   root.add(bodyPivot);
 
   const palettes = {
-    chibi:    { body: 0xfff5f9, head: 0xffece2, foot: 0xff92b5, apron: 0xff9ebb, iris: '#8B4A5E', lashes: true,  mouth: 'smile' },
-    cat:      { body: 0xfffdf9, head: 0xfffdf9, foot: 0xffd6e7, apron: 0xffa6c4, iris: '#6D4337', lashes: true,  mouth: 'cat'   },
-    dog:      { body: 0xfde8c4, head: 0xfde8c4, foot: 0xe8b982, apron: 0xb4efe2, iris: '#6A4131', lashes: false, mouth: 'puppy' },
-    panda:    { body: 0xfffdf9, head: 0xfffdf9, foot: 0x8b6b61, apron: 0xffa6c4, iris: '#5B3A31', lashes: false, mouth: 'cat'   },
-    bunny:    { body: 0xffdce9, head: 0xffdce9, foot: 0xffb3cc, apron: 0xffe8a3, iris: '#8E4962', lashes: true,  mouth: 'cat'   },
-    capybara: { body: 0xdeb07e, head: 0xdeb07e, foot: 0xbc8c5b, apron: 0xb8f2e6, iris: '#5A3A2E', lashes: false, mouth: 'cat'   },
-    vip_cat:  { body: 0xfffdf9, head: 0xfffdf9, foot: 0xffe296, apron: 0xff75a0, iris: '#7A4260', lashes: true,  mouth: 'cat'   },
+    chibi:    { body: 0xfff6fa, head: 0xfff0e6, foot: 0xff82aa, apron: 0xff9bbf, iris: '#8C3F5E', lashes: true,  mouth: 'smile', brow: 'curve' },
+    cat:      { body: 0xfffefa, head: 0xfffefa, foot: 0xffd6e7, apron: 0xffa6c6, iris: '#6D4135', lashes: true,  mouth: 'cat',   brow: 'dot'   },
+    dog:      { body: 0xfff0d4, head: 0xfff0d4, foot: 0xebc08c, apron: 0xb4efe2, iris: '#6A4030', lashes: false, mouth: 'puppy', brow: 'dot'   },
+    panda:    { body: 0xfffefa, head: 0xfffefa, foot: 0x89685e, apron: 0xffa6c6, iris: '#5A3830', lashes: false, mouth: 'cat',   brow: 'dot'   },
+    bunny:    { body: 0xffe0ec, head: 0xffe0ec, foot: 0xffb3cc, apron: 0xffe8a3, iris: '#8D4662', lashes: true,  mouth: 'cat',   brow: 'dot'   },
+    capybara: { body: 0xe2b584, head: 0xe2b584, foot: 0xc08f5e, apron: 0xb8f2e6, iris: '#5A3A2E', lashes: false, mouth: 'cat',   brow: 'dot'   },
+    vip_cat:  { body: 0xfffefa, head: 0xfffefa, foot: 0xffe296, apron: 0xff75a0, iris: '#7A3E60', lashes: true,  mouth: 'cat',   brow: 'curve' },
   };
   const pal = palettes[type] || palettes.cat;
 
-  const bodyMat = velvetMat(pal.body, 0.52);
-  const headMat = velvetMat(pal.head, 0.48);
-  const footMat = velvetMat(pal.foot, 0.48);
-  const apronMat = velvetMat(pal.apron, 0.46);
-  const pinkMat = velvetMat(0xffa6c4, 0.45);
-  const berryMat = glossyMat(0xff5c8d, 0.25);
-  const cocoaMat = glossyMat(0x5b3a31, 0.22);
-  const whiteMat = velvetMat(0xffffff, 0.46);
-  const creamMat = velvetMat(0xfff8f2, 0.46);
-  const goldMat = glossyMat(0xffd66b, 0.22, 0.28);
+  const bodyMat = velvetMat(pal.body, 0.5);
+  const headMat = velvetMat(pal.head, 0.46);
+  const footMat = velvetMat(pal.foot, 0.44);
+  const apronMat = velvetMat(pal.apron, 0.44);
+  const pinkMat = velvetMat(0xffa6c6, 0.44);
+  const berryMat = glossyMat(0xff5488, 0.22);
+  const cocoaMat = glossyMat(0x5b3a31, 0.2);
+  const whiteMat = velvetMat(0xffffff, 0.44);
+  const creamMat = velvetMat(0xfff9f4, 0.45);
+  const goldMat = glossyMat(0xffd76b, 0.2, 0.28);
 
   // Soft contact shadow disc right under feet
   const shadowDisc = new THREE.Mesh(
-    new THREE.CircleGeometry(0.46, 24),
-    new THREE.MeshBasicMaterial({ color: 0xd98aa6, transparent: true, opacity: 0.22, depthWrite: false })
+    new THREE.CircleGeometry(0.45, 24),
+    new THREE.MeshBasicMaterial({ color: 0xd98aa6, transparent: true, opacity: 0.2, depthWrite: false })
   );
   shadowDisc.rotation.x = -Math.PI / 2;
   shadowDisc.position.y = 0.01;
   root.add(shadowDisc);
 
-  // Adorable chubby stubby feet (with pink paw pads for animals!)
-  const footGeo = new THREE.SphereGeometry(0.155, 18, 16);
-  footGeo.scale(0.95, 0.72, 1.25);
-  [-0.17, 0.17].forEach((fx) => {
-    const foot = new THREE.Mesh(footGeo, footMat);
-    foot.position.set(fx, 0.11, 0.06);
+  // Adorable dainty feet / Mary-Jane doll shoes with white socks!
+  const footGeo = new THREE.SphereGeometry(0.145, 18, 16);
+  footGeo.scale(0.92, 0.72, 1.24);
+  [-0.155, 0.155].forEach((fx) => {
+    const foot = new THREE.Mesh(footGeo, type === 'chibi' ? glossyMat(pal.foot, 0.28) : footMat);
+    foot.position.set(fx, 0.105, 0.06);
     foot.castShadow = true;
     bodyPivot.add(foot);
     if (type === 'chibi') {
-      // Cute little Mary-Jane shoe strap & button
-      const bow = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), creamMat);
-      bow.position.set(fx, 0.17, 0.18);
-      bodyPivot.add(bow);
+      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.095, 0.14, 16), whiteMat);
+      sock.position.set(fx, 0.19, 0.03);
+      const strap = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.018, 8, 16), creamMat);
+      strap.rotation.x = Math.PI / 2;
+      strap.position.set(fx, 0.145, 0.08);
+      bodyPivot.add(sock, strap);
     } else {
-      // Tiny toe detail
-      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), pinkMat);
-      pad.scale.set(1.1, 0.7, 0.4);
-      pad.position.set(fx, 0.11, 0.22);
+      const pad = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), pinkMat);
+      pad.scale.set(1.1, 0.72, 0.38);
+      pad.position.set(fx, 0.105, 0.21);
       bodyPivot.add(pad);
     }
   });
 
-  // Compact pear-shaped cute chibi torso (big head / cute small body = Sanrio/Nendoroid ratio!)
-  const torsoGeo = new THREE.SphereGeometry(0.39, 26, 22);
+  // Compact pear-shaped cute doll torso (big head : compact body = Nendoroid golden ratio!)
+  const torsoGeo = new THREE.SphereGeometry(0.36, 28, 22);
   const tPos = torsoGeo.attributes.position;
   for (let i = 0; i < tPos.count; i++) {
     const x = tPos.getX(i), y = tPos.getY(i), z = tPos.getZ(i);
-    const yn = y / 0.39;
-    const w = 0.94 + Math.max(0, -yn) * 0.18 - Math.max(0, yn) * 0.16;
+    const yn = y / 0.36;
+    const w = 0.92 + Math.max(0, -yn) * 0.2 - Math.max(0, yn) * 0.18;
     tPos.setXYZ(i, x * w, y * 1.06, z * w * 0.92);
   }
   torsoGeo.computeVertexNormals();
   const torso = new THREE.Mesh(torsoGeo, isChef && type === 'chibi' ? creamMat : bodyMat);
-  torso.position.set(0, 0.5, 0);
+  torso.position.set(0, 0.49, 0);
   torso.castShadow = true;
   torso.receiveShadow = true;
   bodyPivot.add(torso);
 
   if (isChef) {
-    // Frilly pastel chef dress / apron skirt
-    const skirt = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.31, 0.46, 0.34, 24),
-      apronMat
-    );
-    skirt.position.set(0, 0.38, 0.02);
+    // Smooth wavy ruffled pastel chef dress + crisp white petticoat peek!
+    const petticoat = new THREE.Mesh(createRuffledSkirtGeometry(0.28, 0.485, 0.34), whiteMat);
+    petticoat.position.set(0, 0.33, 0.01);
+    bodyPivot.add(petticoat);
+
+    const skirt = new THREE.Mesh(createRuffledSkirtGeometry(0.27, 0.46, 0.33), apronMat);
+    skirt.position.set(0, 0.38, 0.01);
     skirt.castShadow = true;
     bodyPivot.add(skirt);
 
-    // Scalloped white lace frills around hem (14 cute puffs!)
-    const frillGeo = new THREE.SphereGeometry(0.075, 12, 10);
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const puff = new THREE.Mesh(frillGeo, creamMat);
-      puff.position.set(Math.cos(a) * 0.43, 0.22, 0.02 + Math.sin(a) * 0.41);
-      bodyPivot.add(puff);
-    }
-
-    // Apron bib front
-    const bib = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.26, 0.1), apronMat);
-    bib.position.set(0, 0.64, 0.28);
+    // Apron front bib
+    const bib = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.24, 0.09), apronMat);
+    bib.position.set(0, 0.63, 0.26);
     bodyPivot.add(bib);
 
-    // Peter Pan white collar (2 cute rounded petals!)
-    [-0.14, 0.14].forEach((cx) => {
-      const col = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 12), whiteMat);
-      col.scale.set(1.2, 0.42, 0.95);
-      col.position.set(cx, 0.83, 0.21);
-      col.rotation.z = cx < 0 ? 0.22 : -0.22;
+    // Crisp Peter Pan white collar (2 soft rounded petals)
+    [-0.13, 0.13].forEach((cx) => {
+      const col = new THREE.Mesh(new THREE.SphereGeometry(0.118, 16, 12), whiteMat);
+      col.scale.set(1.22, 0.38, 0.95);
+      col.position.set(cx, 0.81, 0.2);
+      col.rotation.z = cx < 0 ? 0.2 : -0.2;
       bodyPivot.add(col);
     });
 
-    // Cute front satin bow or strawberry charm
-    const frontBow = createRibbonBow(type === 'dog' ? 0xff8fb1 : 0xff6b9d, 0xffd6e7, 0.78);
-    frontBow.position.set(0, 0.76, 0.36);
+    // Dainty satin ribbon bow at neckline
+    const frontBow = createRibbonBow(type === 'dog' ? 0xff85ad : 0xff6496, 0xffdce9, 0.72);
+    frontBow.position.set(0, 0.75, 0.34);
     bodyPivot.add(frontBow);
 
-    // Tiny strawberry pocket emblem on skirt
-    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 12), berryMat);
-    berry.scale.set(0.95, 1.12, 0.65);
-    berry.position.set(0, 0.44, 0.42);
-    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), velvetMat(0x78dcb4, 0.45));
-    leaf.scale.set(1.3, 0.45, 0.6);
-    leaf.position.set(0, 0.51, 0.42);
+    // Glossy little strawberry badge on apron skirt
+    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.062, 14, 12), berryMat);
+    berry.scale.set(0.95, 1.12, 0.62);
+    berry.position.set(0, 0.45, 0.4);
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), velvetMat(0x78dcb4, 0.42));
+    leaf.scale.set(1.3, 0.44, 0.6);
+    leaf.position.set(0, 0.51, 0.4);
     bodyPivot.add(berry, leaf);
 
-    // Big cute bow on the back
-    const backBow = createRibbonBow(0xff7aa6, 0xffd6e7, 1.15);
-    backBow.position.set(0, 0.5, -0.37);
+    // Big adorable satin ribbon bow on back
+    const backBow = createRibbonBow(0xff7aa6, 0xffd6e7, 1.12);
+    backBow.position.set(0, 0.5, -0.35);
     backBow.rotation.y = Math.PI;
     bodyPivot.add(backBow);
   } else {
-    // Customer cute neck ribbon + golden bell (or VIP royal velvet cape!)
+    // Customer pastel collar + shiny golden bell (or VIP royal cape!)
     const collar = new THREE.Mesh(
-      new THREE.TorusGeometry(0.28, 0.052, 12, 24),
+      new THREE.TorusGeometry(0.26, 0.048, 12, 24),
       isVip ? berryMat : pinkMat
     );
     collar.rotation.x = Math.PI / 2;
-    collar.position.set(0, 0.82, 0);
+    collar.position.set(0, 0.8, 0);
     bodyPivot.add(collar);
 
-    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 14), goldMat);
-    bell.position.set(0, 0.78, 0.31);
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.068, 14, 14), goldMat);
+    bell.position.set(0, 0.76, 0.29);
     bodyPivot.add(bell);
 
     if (isVip) {
-      // Royal pink cape with fluffy white trim
       const cape = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.5, 0.52, 20, 1, true, Math.PI * 0.65, Math.PI * 1.7),
-        velvetMat(0xff6b9d, 0.42, { side: THREE.DoubleSide })
+        createRuffledSkirtGeometry(0.27, 0.46, 0.46),
+        velvetMat(0xff6b9d, 0.42)
       );
-      cape.position.set(0, 0.52, -0.04);
+      cape.position.set(0, 0.48, -0.02);
       bodyPivot.add(cape);
     }
   }
 
-  // Cute Chubby Arms with Puff Sleeves (for chef)
-  const armMat = type === 'panda' ? velvetMat(0x8b6b61, 0.5) : type === 'chibi' ? headMat : bodyMat;
-  const armGeo = new THREE.CapsuleGeometry(0.095, 0.16, 10, 14);
+  // Soft plush arms gently angled forward (with puff sleeves for Chibi!)
+  const armMat = type === 'panda' ? velvetMat(0x89685e, 0.48) : type === 'chibi' ? headMat : bodyMat;
+  const armGeo = new THREE.CapsuleGeometry(0.085, 0.14, 10, 14);
 
   const leftArmPivot = new THREE.Group();
-  leftArmPivot.position.set(-0.36, 0.7, 0.04);
+  leftArmPivot.position.set(-0.33, 0.69, 0.06);
   if (isChef && type === 'chibi') {
-    const sleeveL = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 14), pinkMat);
+    const sleeveL = new THREE.Mesh(new THREE.SphereGeometry(0.125, 16, 14), pinkMat);
     sleeveL.position.set(-0.02, 0.02, 0);
     leftArmPivot.add(sleeveL);
   }
   const leftArm = new THREE.Mesh(armGeo, armMat);
-  leftArm.position.set(-0.05, -0.1, 0.05);
-  leftArm.rotation.z = 0.42;
+  leftArm.position.set(-0.03, -0.1, 0.08);
+  leftArm.rotation.z = 0.32;
+  leftArm.rotation.x = -0.3;
   leftArm.castShadow = true;
   leftArmPivot.add(leftArm);
   bodyPivot.add(leftArmPivot);
 
   const rightArmPivot = new THREE.Group();
-  rightArmPivot.position.set(0.36, 0.7, 0.04);
+  rightArmPivot.position.set(0.33, 0.69, 0.06);
   if (isChef && type === 'chibi') {
-    const sleeveR = new THREE.Mesh(new THREE.SphereGeometry(0.135, 14, 14), pinkMat);
+    const sleeveR = new THREE.Mesh(new THREE.SphereGeometry(0.125, 16, 14), pinkMat);
     sleeveR.position.set(0.02, 0.02, 0);
     rightArmPivot.add(sleeveR);
   }
   const rightArm = new THREE.Mesh(armGeo, armMat);
-  rightArm.position.set(0.05, -0.1, 0.05);
-  rightArm.rotation.z = -0.42;
+  rightArm.position.set(0.03, -0.1, 0.08);
+  rightArm.rotation.z = -0.32;
+  rightArm.rotation.x = -0.3;
   rightArm.castShadow = true;
   rightArmPivot.add(rightArm);
 
-  // Cute pastel whisk / strawberry spoon in chef's right paw
+  // Cute pastel whisk in chef's right hand
   if (isChef) {
-    const handle = new THREE.Mesh(new THREE.CapsuleGeometry(0.03, 0.2, 8, 10), goldMat);
-    handle.position.set(0.12, -0.02, 0.16);
-    handle.rotation.x = 0.55;
+    const handle = new THREE.Mesh(new THREE.CapsuleGeometry(0.028, 0.18, 8, 10), goldMat);
+    handle.position.set(0.09, -0.02, 0.18);
+    handle.rotation.x = 0.52;
     const wireMat = glossyMat(0xffffff, 0.2, 0.2);
     const whiskGroup = new THREE.Group();
-    whiskGroup.position.set(0.12, 0.12, 0.24);
+    whiskGroup.position.set(0.09, 0.11, 0.26);
     for (let i = 0; i < 3; i++) {
-      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.014, 8, 16), wireMat);
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.013, 8, 16), wireMat);
       loop.scale.set(0.75, 1.25, 1);
       loop.rotation.y = (i / 3) * Math.PI;
       whiskGroup.add(loop);
@@ -544,32 +641,32 @@ export function createCharacter3D(type, options = {}) {
   let tailPivot = null;
   if (type === 'cat' || type === 'vip_cat') {
     tailPivot = new THREE.Group();
-    tailPivot.position.set(0, 0.36, -0.36);
+    tailPivot.position.set(0, 0.35, -0.34);
     const curve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0, 0, 0),
       new THREE.Vector3(0, 0.06, -0.18),
       new THREE.Vector3(0, 0.22, -0.28),
       new THREE.Vector3(0, 0.36, -0.22),
     ]);
-    const tail = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.065, 10, false), bodyMat);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 12), pinkMat);
+    const tail = new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.06, 10, false), bodyMat);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 12), pinkMat);
     tip.position.set(0, 0.36, -0.22);
     tailPivot.add(tail, tip);
     bodyPivot.add(tailPivot);
   } else if (type === 'dog') {
     tailPivot = new THREE.Group();
-    tailPivot.position.set(0, 0.38, -0.35);
-    const t = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.15, 10, 12), velvetMat(0xe5ad72, 0.5));
+    tailPivot.position.set(0, 0.36, -0.33);
+    const t = new THREE.Mesh(new THREE.CapsuleGeometry(0.072, 0.14, 10, 12), velvetMat(0xe5ad72, 0.48));
     t.rotation.x = -0.8;
     t.position.set(0, 0.08, -0.1);
     tailPivot.add(t);
     bodyPivot.add(tailPivot);
   } else if (type === 'panda' || type === 'bunny') {
     const pom = new THREE.Mesh(
-      new THREE.SphereGeometry(0.115, 14, 14),
-      type === 'panda' ? velvetMat(0x8b6b61, 0.5) : whiteMat
+      new THREE.SphereGeometry(0.11, 14, 14),
+      type === 'panda' ? velvetMat(0x89685e, 0.48) : whiteMat
     );
-    pom.position.set(0, 0.34, -0.4);
+    pom.position.set(0, 0.33, -0.38);
     bodyPivot.add(pom);
   }
 
@@ -578,153 +675,180 @@ export function createCharacter3D(type, options = {}) {
   headGroup.position.set(0, 1.32, 0);
   bodyPivot.add(headGroup);
 
-  const head = new THREE.Mesh(createMochiHeadGeometry(0.62), headMat);
+  const head = new THREE.Mesh(createMochiHeadGeometry(0.64), headMat);
   head.castShadow = true;
   head.receiveShadow = true;
   headGroup.add(head);
 
-  // ---------- SPECIES & CHIBI HAIR / EARS ----------
-  if (type === 'chibi') {
-    const hairMain = velvetMat(0xff9abc, 0.42);
-    const hairDeep = velvetMat(0xff7ea8, 0.42);
+  let floppyEars = [];
 
-    // Smooth enveloping back hair cap
-    const backHair = new THREE.Mesh(createMochiHeadGeometry(0.655), hairMain);
-    backHair.position.set(0, 0.05, -0.09);
+  // ---------- SCULPTED DOLL HAIR & PLUSH ANIMAL EARS ----------
+  if (type === 'chibi') {
+    const hairMain = velvetMat(0xff9abc, 0.38);
+    const hairDeep = velvetMat(0xff7ba6, 0.38);
+
+    // Smooth enveloping doll hair helmet covering crown & back cleanly
+    const backHair = new THREE.Mesh(createMochiHeadGeometry(0.675), hairMain);
+    backHair.position.set(0, 0.04, -0.075);
     backHair.castShadow = true;
     headGroup.add(backHair);
 
-    // Soft sculpted curved bangs (5 tapered locks framing forehead nicely!)
-    const bangSpecs = [
-      { x: -0.38, y: 0.3,  z: 0.41, sx: 0.16, sy: 0.22, rz: 0.28 },
-      { x: -0.19, y: 0.36, z: 0.48, sx: 0.15, sy: 0.2,  rz: 0.12 },
-      { x:  0.0,  y: 0.37, z: 0.51, sx: 0.16, sy: 0.21, rz: 0.0  },
-      { x:  0.19, y: 0.36, z: 0.48, sx: 0.15, sy: 0.2,  rz: -0.12 },
-      { x:  0.38, y: 0.3,  z: 0.41, sx: 0.16, sy: 0.22, rz: -0.28 },
+    // Delicate anime/Nendoroid curved bangs hugging forehead smoothly (no clunky balls!)
+    const bangCurves = [
+      // Center sweet swept bangs
+      [new THREE.Vector3(-0.04, 0.56, 0.24), new THREE.Vector3(-0.02, 0.44, 0.52), new THREE.Vector3(0.02, 0.24, 0.585)],
+      [new THREE.Vector3(-0.18, 0.54, 0.2),  new THREE.Vector3(-0.18, 0.42, 0.49), new THREE.Vector3(-0.14, 0.23, 0.57)],
+      [new THREE.Vector3(0.18, 0.54, 0.2),   new THREE.Vector3(0.18, 0.42, 0.49),  new THREE.Vector3(0.15, 0.23, 0.57)],
+      [new THREE.Vector3(-0.34, 0.48, 0.14), new THREE.Vector3(-0.37, 0.36, 0.42), new THREE.Vector3(-0.34, 0.17, 0.51)],
+      [new THREE.Vector3(0.34, 0.48, 0.14),  new THREE.Vector3(0.37, 0.36, 0.42),  new THREE.Vector3(0.34, 0.17, 0.51)],
     ];
-    bangSpecs.forEach((b) => {
-      const lock = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 14), hairMain);
-      lock.scale.set(b.sx, b.sy, 0.12);
-      lock.position.set(b.x, b.y, b.z);
-      lock.rotation.z = b.rz;
-      headGroup.add(lock);
+    bangCurves.forEach((pts, i) => {
+      headGroup.add(createHairStrand(pts, i === 0 ? 0.105 : 0.095, 0.028, hairMain));
     });
 
-    // Cute soft cheek-framing side locks (tapered droplets)
-    [-0.56, 0.56].forEach((sx) => {
-      const side = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.28, 10, 14), hairMain);
-      side.position.set(sx, -0.04, 0.2);
-      side.rotation.z = sx < 0 ? 0.1 : -0.1;
-      headGroup.add(side);
+    // Graceful cheek-framing side locks curving gently inward beneath cheeks!
+    [-1, 1].forEach((side) => {
+      const sidePts = [
+        new THREE.Vector3(side * 0.48, 0.36, 0.1),
+        new THREE.Vector3(side * 0.62, 0.05, 0.24),
+        new THREE.Vector3(side * 0.58, -0.25, 0.28),
+        new THREE.Vector3(side * 0.44, -0.44, 0.26),
+      ];
+      headGroup.add(createHairStrand(sidePts, 0.115, 0.036, hairMain));
     });
 
-    // Plump twin odango hair buns + adorable satin ribbons!
-    [-0.56, 0.56].forEach((bx) => {
-      const bun = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 18), hairDeep);
-      bun.position.set(bx, 0.38, -0.06);
-      bun.castShadow = true;
-      const bow = createRibbonBow(0xffe8a3, 0xff75a0, 0.85);
-      bow.position.set(bx * 0.82, 0.29, 0.16);
-      bow.rotation.z = bx < 0 ? 0.35 : -0.35;
-      bow.rotation.y = bx < 0 ? -0.35 : 0.35;
-      headGroup.add(bun, bow);
-    });
-  } else if (type === 'cat' || type === 'vip_cat') {
-    // Soft plush rounded kitty ears
-    [-0.39, 0.39].forEach((ex) => {
-      const ear = createSoftCatEar(headMat, pinkMat);
-      ear.position.set(ex, 0.48, 0.02);
-      ear.rotation.z = ex < 0 ? 0.34 : -0.34;
+    // Cute tiny ears peeking slightly at sides
+    [-0.64, 0.64].forEach((ex) => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), headMat);
+      ear.scale.set(0.75, 1.0, 0.7);
+      ear.position.set(ex, -0.08, 0.04);
       headGroup.add(ear);
     });
-    // Adorable forehead fur tuft
-    const tuft = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 12), headMat);
-    tuft.scale.set(0.75, 1.25, 0.6);
-    tuft.position.set(0.03, 0.55, 0.28);
-    tuft.rotation.z = -0.25;
-    headGroup.add(tuft);
 
-    // Tiny glossy pink heart-button nose
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 12), berryMat);
-    nose.scale.set(1.25, 0.8, 0.65);
-    nose.position.set(0, -0.06, 0.59);
+    // Plump twin odango buns with ribbon wraps + golden-strawberry bows!
+    [-0.58, 0.58].forEach((bx) => {
+      const bun = new THREE.Mesh(new THREE.SphereGeometry(0.24, 22, 18), hairDeep);
+      bun.position.set(bx, 0.39, -0.05);
+      bun.castShadow = true;
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.175, 0.035, 10, 20), glossyMat(0xffe8a3, 0.28));
+      ring.position.set(bx * 0.86, 0.32, 0.02);
+      ring.rotation.y = bx < 0 ? 0.65 : -0.65;
+      ring.rotation.x = 0.55;
+      const bow = createRibbonBow(0xff6b9d, 0xffe8a3, 0.88);
+      bow.position.set(bx * 0.84, 0.28, 0.18);
+      bow.rotation.z = bx < 0 ? 0.32 : -0.32;
+      bow.rotation.y = bx < 0 ? -0.35 : 0.35;
+      headGroup.add(bun, ring, bow);
+    });
+
+    // Tiny cute hair-clip strawberry on right bang!
+    const clipBerry = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 12), berryMat);
+    clipBerry.scale.set(0.95, 1.12, 0.65);
+    clipBerry.position.set(-0.34, 0.27, 0.53);
+    const clipLeaf = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), velvetMat(0x78dcb4, 0.4));
+    clipLeaf.position.set(-0.34, 0.325, 0.53);
+    headGroup.add(clipBerry, clipLeaf);
+  } else if (type === 'cat' || type === 'vip_cat') {
+    // Ultra-plush beveled kitty ears!
+    [-0.41, 0.41].forEach((ex) => {
+      const ear = createPlushCatEar(headMat, pinkMat);
+      ear.position.set(ex, 0.5, 0.02);
+      ear.rotation.z = ex < 0 ? 0.3 : -0.3;
+      headGroup.add(ear);
+    });
+    // Soft pastel forehead tabby marks (3 tiny pink dashes!)
+    [-0.08, 0, 0.08].forEach((tx, idx) => {
+      const mark = new THREE.Mesh(new THREE.CapsuleGeometry(0.018, idx === 1 ? 0.075 : 0.05, 6, 8), pinkMat);
+      mark.position.set(tx, 0.34 + (idx === 1 ? 0.01 : 0), 0.56);
+      mark.rotation.x = -0.5;
+      headGroup.add(mark);
+    });
+    // Cute glossy pink heart-button nose
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.044, 14, 12), berryMat);
+    nose.scale.set(1.25, 0.78, 0.6);
+    nose.position.set(0, -0.09, 0.615);
     headGroup.add(nose);
 
     // Delicate pastel cocoa whiskers
-    const wMat = velvetMat(0xb2878c, 0.5);
+    const wMat = velvetMat(0xb58a90, 0.5);
     [-1, 1].forEach((side) => {
       [-0.035, 0.045].forEach((wy) => {
-        const w = new THREE.Mesh(new THREE.CapsuleGeometry(0.01, 0.16, 4, 8), wMat);
+        const w = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.16, 4, 8), wMat);
         w.rotation.z = Math.PI / 2 + side * (wy > 0 ? 0.14 : -0.14);
-        w.position.set(side * 0.51, -0.08 + wy, 0.44);
+        w.position.set(side * 0.53, -0.1 + wy, 0.45);
         headGroup.add(w);
       });
     });
   } else if (type === 'dog') {
-    // Super fluffy floppy caramel puppy ears clearly visible framing both cheeks!
-    const earMat = velvetMat(0xe5ad74, 0.52);
-    [-0.64, 0.64].forEach((ex) => {
-      const earGroup = new THREE.Group();
-      earGroup.position.set(ex, 0.18, 0.08);
-      earGroup.rotation.z = ex < 0 ? -0.26 : 0.26;
-      const top = new THREE.Mesh(new THREE.CapsuleGeometry(0.155, 0.34, 12, 16), earMat);
+    // Super fluffy bouncy Cinnamoroll-style caramel floppy ears!
+    const earMat = velvetMat(0xe5ad74, 0.48);
+    [-0.64, 0.64].forEach((ex, idx) => {
+      const earPivot = new THREE.Group();
+      earPivot.position.set(ex, 0.2, 0.06);
+      earPivot.rotation.z = ex < 0 ? -0.32 : 0.32;
+      const top = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.34, 12, 16), earMat);
       top.position.y = -0.18;
       top.castShadow = true;
-      const fluff = new THREE.Mesh(new THREE.SphereGeometry(0.185, 16, 14), earMat);
-      fluff.scale.set(1.05, 0.92, 0.85);
-      fluff.position.y = -0.36;
-      earGroup.add(top, fluff);
-      headGroup.add(earGroup);
+      const fluff = new THREE.Mesh(new THREE.SphereGeometry(0.195, 16, 14), earMat);
+      fluff.scale.set(1.08, 0.94, 0.85);
+      fluff.position.y = -0.37;
+      earPivot.add(top, fluff);
+      if (idx === 0) {
+        const earBow = createRibbonBow(0xff85ad, 0xffe8a3, 0.72);
+        earBow.position.set(0.04, 0.04, 0.15);
+        earBow.rotation.z = 0.25;
+        earPivot.add(earBow);
+      }
+      headGroup.add(earPivot);
+      floppyEars.push({ pivot: earPivot, baseZ: earPivot.rotation.z, side: ex < 0 ? -1 : 1 });
     });
-    // Cute curly hair tuft on forehead
-    const tuft1 = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), headMat);
-    tuft1.position.set(-0.05, 0.55, 0.25);
-    const tuft2 = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 12), headMat);
-    tuft2.position.set(0.07, 0.53, 0.29);
+    // Fluffy curl tuft on forehead
+    const tuft1 = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), headMat);
+    tuft1.position.set(-0.05, 0.56, 0.24);
+    const tuft2 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 12), headMat);
+    tuft2.position.set(0.07, 0.54, 0.28);
     headGroup.add(tuft1, tuft2);
 
     // Chubby soft cream puppy muzzle (figure-8 cheeks)
     [-0.08, 0.08].forEach((mx) => {
       const puff = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 14), creamMat);
-      puff.scale.set(1.12, 0.88, 0.72);
-      puff.position.set(mx, -0.12, 0.52);
+      puff.scale.set(1.12, 0.86, 0.68);
+      puff.position.set(mx, -0.145, 0.54);
       headGroup.add(puff);
     });
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 14), cocoaMat);
-    nose.scale.set(1.22, 0.82, 0.78);
-    nose.position.set(0, -0.055, 0.625);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 14), cocoaMat);
+    nose.scale.set(1.24, 0.8, 0.72);
+    nose.position.set(0, -0.085, 0.645);
     headGroup.add(nose);
   } else if (type === 'panda') {
-    const patchMat = velvetMat(0x8b6b61, 0.52);
-    // Plump round cocoa-milk panda ears
-    [-0.44, 0.44].forEach((ex) => {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.21, 18, 16), patchMat);
-      ear.scale.set(1.02, 0.96, 0.75);
-      ear.position.set(ex, 0.48, -0.02);
+    const patchMat = velvetMat(0x89685e, 0.48);
+    [-0.45, 0.45].forEach((ex) => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.22, 18, 16), patchMat);
+      ear.scale.set(1.02, 0.96, 0.76);
+      ear.position.set(ex, 0.49, -0.02);
       ear.castShadow = true;
       headGroup.add(ear);
     });
-    // Cute sakura blossom tucked behind panda's left ear!
-    const flower = createSakuraFlower(0.95);
-    flower.position.set(-0.37, 0.45, 0.22);
+    // Cute sakura flower with mint leaf behind panda's ear!
+    const flower = createSakuraFlower(1.02);
+    flower.position.set(-0.37, 0.47, 0.22);
     flower.rotation.z = 0.25;
     flower.rotation.y = -0.35;
     headGroup.add(flower);
 
-    // Soft slanted teardrop eye patches
-    [-0.24, 0.24].forEach((px) => {
-      const patch = new THREE.Mesh(new THREE.SphereGeometry(0.17, 18, 16), patchMat);
-      patch.scale.set(1.05, 0.92, 0.24);
-      patch.position.set(px, 0.01, 0.555);
-      patch.rotation.z = px < 0 ? 0.26 : -0.26;
+    // Soft slanted teardrop eye patches (aligned to lower baby-schema eyes!)
+    [-0.25, 0.25].forEach((px) => {
+      const patch = new THREE.Mesh(new THREE.SphereGeometry(0.185, 18, 16), patchMat);
+      patch.scale.set(1.06, 0.94, 0.24);
+      patch.position.set(px, -0.04, 0.575);
+      patch.rotation.z = px < 0 ? 0.24 : -0.24;
       headGroup.add(patch);
     });
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 12), cocoaMat);
-    nose.scale.set(1.28, 0.78, 0.68);
-    nose.position.set(0, -0.07, 0.605);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 12), cocoaMat);
+    nose.scale.set(1.28, 0.76, 0.65);
+    nose.position.set(0, -0.1, 0.625);
     headGroup.add(nose);
   } else if (type === 'bunny') {
-    // Super cute pink bunny with one playfully bent ear!
     const leftEar = new THREE.Group();
     leftEar.position.set(-0.23, 0.52, 0);
     leftEar.rotation.z = 0.16;
@@ -735,7 +859,6 @@ export function createCharacter3D(type, options = {}) {
     lIn.position.set(0, 0.24, 0.07);
     leftEar.add(lMain, lIn);
 
-    // Playful floppy right bunny ear with smooth rounded fold!
     const rightEar = new THREE.Group();
     rightEar.position.set(0.24, 0.52, 0);
     rightEar.rotation.z = -0.16;
@@ -749,111 +872,112 @@ export function createCharacter3D(type, options = {}) {
     rTip.rotation.x = 0.25;
     rightEar.add(rBase, rJoint, rTip);
 
-    const earBow = createRibbonBow(0xff75a0, 0xffe8a3, 0.8);
-    earBow.position.set(-0.28, 0.56, 0.18);
+    const earBow = createRibbonBow(0xff75a0, 0xffe8a3, 0.82);
+    earBow.position.set(-0.28, 0.57, 0.18);
     earBow.rotation.z = 0.22;
 
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.046, 12, 12), berryMat);
-    nose.scale.set(1.2, 0.8, 0.65);
-    nose.position.set(0, -0.06, 0.59);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.044, 12, 12), berryMat);
+    nose.scale.set(1.2, 0.78, 0.62);
+    nose.position.set(0, -0.09, 0.615);
     headGroup.add(leftEar, rightEar, earBow, nose);
   } else if (type === 'capybara') {
-    [-0.43, 0.43].forEach((ex) => {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 14), velvetMat(0xbc8c5b, 0.52));
+    [-0.44, 0.44].forEach((ex) => {
+      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 14), velvetMat(0xc08f5e, 0.5));
       ear.scale.set(1.0, 0.9, 0.65);
-      ear.position.set(ex, 0.44, -0.04);
+      ear.position.set(ex, 0.45, -0.04);
       headGroup.add(ear);
     });
-    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 16), velvetMat(0xebc69a, 0.5));
-    snout.scale.set(1.22, 0.82, 0.78);
-    snout.position.set(0, -0.1, 0.49);
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 12), cocoaMat);
-    nose.scale.set(1.3, 0.75, 0.7);
-    nose.position.set(0, -0.04, 0.64);
-    // Glossy little yuzu orange + 2 leaves sitting on capybara's head!
-    const orange = new THREE.Mesh(new THREE.SphereGeometry(0.155, 18, 16), glossyMat(0xffa447, 0.28));
+    const snout = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 16), velvetMat(0xefcba0, 0.48));
+    snout.scale.set(1.22, 0.82, 0.76);
+    snout.position.set(0, -0.12, 0.51);
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), cocoaMat);
+    nose.scale.set(1.3, 0.75, 0.68);
+    nose.position.set(0, -0.06, 0.66);
+    const orange = new THREE.Mesh(new THREE.SphereGeometry(0.155, 18, 16), glossyMat(0xffa447, 0.26));
     orange.scale.set(1.08, 0.88, 1.08);
-    orange.position.set(0, 0.63, 0.04);
-    const leaf1 = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), velvetMat(0x74d9ad, 0.42));
+    orange.position.set(0, 0.64, 0.04);
+    const leaf1 = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 10), velvetMat(0x74d9ad, 0.4));
     leaf1.scale.set(1.45, 0.4, 0.75);
-    leaf1.position.set(0.08, 0.75, 0.06);
+    leaf1.position.set(0.08, 0.76, 0.06);
     leaf1.rotation.z = 0.25;
     headGroup.add(snout, nose, orange, leaf1);
   }
 
-  // ---------- SPARKLING KAWAII FACE STICKERS ----------
-  const faceZ = type === 'panda' ? 0.598 : 0.585;
+  // ---------- BABY-SCHEMA LARGE JEWEL EYES + EYEBROWS + SOFT BLUSH ----------
+  const faceZ = type === 'panda' ? 0.625 : 0.61;
   const eyeStyle = type === 'capybara' ? 'chill' : 'sparkle';
-  const eyeSize = type === 'chibi' ? 0.29 : 0.255;
+  // Bigger, lower-set eyes = maximum kawaii baby-schema ratio!
+  const eyeSize = type === 'chibi' ? 0.37 : 0.32;
+  const eyeY = type === 'chibi' ? -0.01 : -0.015;
+  const eyeX = type === 'chibi' ? 0.235 : 0.25;
 
   const eyesOpen = new THREE.Group();
   const eyesHappy = new THREE.Group();
   eyesHappy.visible = false;
 
-  [-0.245, 0.245].forEach((ex, idx) => {
+  [-eyeX, eyeX].forEach((ex, idx) => {
     const side = idx === 0 ? 'left' : 'right';
-    const openTex = getEyeTexture(pal.iris, pal.lashes, side, eyeStyle);
+    const openTex = getEyeTexture(pal.iris, pal.lashes, side, eyeStyle, pal.brow);
     const openEye = createSticker(openTex, eyeSize, eyeSize);
-    openEye.position.set(ex, 0.015, faceZ);
-    openEye.rotation.y = ex < 0 ? -0.26 : 0.26;
+    openEye.position.set(ex, eyeY, faceZ);
+    openEye.rotation.y = ex < 0 ? -0.24 : 0.24;
     eyesOpen.add(openEye);
 
-    const happyTex = getEyeTexture(pal.iris, pal.lashes, side, 'happy');
+    const happyTex = getEyeTexture(pal.iris, pal.lashes, side, 'happy', pal.brow);
     const happyEye = createSticker(happyTex, eyeSize, eyeSize);
-    happyEye.position.set(ex, 0.02, faceZ + 0.005);
-    happyEye.rotation.y = ex < 0 ? -0.26 : 0.26;
+    happyEye.position.set(ex, eyeY + 0.005, faceZ + 0.005);
+    happyEye.rotation.y = ex < 0 ? -0.24 : 0.24;
     eyesHappy.add(happyEye);
   });
   headGroup.add(eyesOpen, eyesHappy);
 
-  // Soft Airbrushed Kawaii Blush Cheeks (zero clunky protruding spheres!)
-  const blushTex = getBlushTexture(type === 'dog' || type === 'capybara' ? '255, 148, 166' : '255, 130, 172');
-  [-0.39, 0.39].forEach((bx) => {
-    const blush = createSticker(blushTex, 0.24, 0.16);
-    blush.position.set(bx, -0.115, 0.535);
+  // Soft Airbrushed Peach-Pink Blush Cheeks
+  const blushTex = getBlushTexture(type === 'dog' || type === 'capybara' ? '255, 145, 165' : '255, 126, 170');
+  [-0.4, 0.4].forEach((bx) => {
+    const blush = createSticker(blushTex, 0.27, 0.17);
+    blush.position.set(bx, -0.15, 0.56);
     blush.rotation.y = bx < 0 ? -0.44 : 0.44;
     headGroup.add(blush);
   });
 
   // Delicate Smile & Happy Open Smile
-  const mouthZ = type === 'dog' || type === 'capybara' ? 0.625 : 0.595;
-  const mouthY = type === 'dog' ? -0.155 : -0.14;
-  const mouthNormal = createSticker(getMouthTexture(pal.mouth), 0.21, 0.16);
+  const mouthZ = type === 'dog' || type === 'capybara' ? 0.648 : 0.622;
+  const mouthY = type === 'dog' ? -0.18 : -0.175;
+  const mouthNormal = createSticker(getMouthTexture(pal.mouth), 0.2, 0.15);
   mouthNormal.position.set(0, mouthY, mouthZ);
-  const mouthHappy = createSticker(getMouthTexture('happy'), 0.21, 0.17);
+  const mouthHappy = createSticker(getMouthTexture('happy'), 0.21, 0.165);
   mouthHappy.position.set(0, mouthY - 0.005, mouthZ + 0.004);
   mouthHappy.visible = false;
   headGroup.add(mouthNormal, mouthHappy);
 
-  // ---------- STYLISH MINI CHEF HAT (TILTED WITH STRAWBERRY RIBBON) ----------
+  // ---------- STYLISH MINI CHEF HAT (SOFT PASTEL CREAM WITH STRAWBERRY RIBBON) ----------
   if (isChef) {
     const hatGroup = new THREE.Group();
-    hatGroup.position.set(0.05, 0.56, 0.02);
-    hatGroup.rotation.z = -0.09; // Charming slight jaunty tilt!
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.3, 0.15, 24), creamMat);
+    hatGroup.position.set(0.06, 0.58, 0.02);
+    hatGroup.rotation.z = -0.1;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.285, 0.14, 24), creamMat);
     band.castShadow = true;
-    const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.306, 0.306, 0.05, 24), pinkMat);
-    ribbon.position.y = -0.035;
+    const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.292, 0.292, 0.052, 24), velvetMat(0xff85ad, 0.4));
+    ribbon.position.y = -0.032;
 
-    // Fluffy cloud-like toque crown (5 soft puffs)
-    const pCenter = new THREE.Mesh(new THREE.SphereGeometry(0.23, 20, 16), whiteMat);
-    pCenter.position.set(0, 0.2, 0);
+    const pCenter = new THREE.Mesh(new THREE.SphereGeometry(0.22, 22, 16), whiteMat);
+    pCenter.scale.set(1.08, 0.92, 1.05);
+    pCenter.position.set(0, 0.18, 0);
     pCenter.castShadow = true;
     hatGroup.add(band, ribbon, pCenter);
 
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 14), whiteMat);
-      puff.position.set(Math.cos(a) * 0.16, 0.13, Math.sin(a) * 0.14);
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.165, 16, 14), whiteMat);
+      puff.position.set(Math.cos(a) * 0.145, 0.12, Math.sin(a) * 0.13);
       puff.castShadow = true;
       hatGroup.add(puff);
     }
 
-    // Tiny strawberry pin on chef hat ribbon!
-    const hatBerry = new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 12), berryMat);
-    hatBerry.position.set(0.22, -0.02, 0.22);
-    const hatLeaf = new THREE.Mesh(new THREE.SphereGeometry(0.034, 8, 8), velvetMat(0x7adcb8, 0.4));
-    hatLeaf.position.set(0.22, 0.035, 0.22);
+    const hatBerry = new THREE.Mesh(new THREE.SphereGeometry(0.056, 12, 12), berryMat);
+    hatBerry.position.set(0.2, -0.02, 0.21);
+    const hatLeaf = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), velvetMat(0x78dcb4, 0.4));
+    hatLeaf.position.set(0.2, 0.035, 0.21);
     hatGroup.add(hatBerry, hatLeaf);
 
     headGroup.add(hatGroup);
@@ -862,7 +986,7 @@ export function createCharacter3D(type, options = {}) {
   // ---------- VIP ROYAL GOLDEN CROWN ----------
   if (isVip) {
     const crown = new THREE.Group();
-    crown.position.set(0, 0.58, 0.02);
+    crown.position.set(0, 0.6, 0.02);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.18, 0.13, 20), goldMat);
     crown.add(base);
     for (let i = 0; i < 5; i++) {
@@ -886,6 +1010,7 @@ export function createCharacter3D(type, options = {}) {
     leftArmPivot,
     rightArmPivot,
     tailPivot,
+    floppyEars,
     eyesOpen,
     eyesHappy,
     mouthNormal,
@@ -1935,6 +2060,16 @@ export class CafeScene3D {
 
     if (u.tailPivot) {
       u.tailPivot.rotation.y = Math.sin(this.time * (isHappy ? 12 : 5) + u.phase) * 0.35;
+    }
+
+    // Adorable floppy puppy ear bounce!
+    if (u.floppyEars && u.floppyEars.length) {
+      const eAmp = isHappy ? 0.24 : 0.08;
+      const eSpd = isHappy ? 14 : 3.2;
+      const swing = Math.sin(this.time * eSpd + u.phase) * eAmp;
+      u.floppyEars.forEach((e) => {
+        e.pivot.rotation.z = e.baseZ + e.side * swing;
+      });
     }
 
     const blink = !isHappy && Math.sin(this.time * 1.9 + u.phase) > 0.965;
